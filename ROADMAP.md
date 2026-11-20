@@ -27,19 +27,19 @@ Legend: ☐ todo · ◐ in progress · ☑ done
 
 ## Phase B — Greybox UI (ugly on purpose)
 
-- ☐ **M7 — App shell** *(1–2 h)* — bottom nav (Solutions / Master Mix / Timers) + Settings, Material 3 theme with **dark mode**, `AppContainer`.
-- ☐ **M8 — Solutions screens** *(2–3 h)* — Powder + Dilute forms wired to the M2/M3 solvers, live result, unit dropdowns, numeric keyboard, error/warning display, copy button.
-- ☐ **M9 — Master mix screen (in memory)** *(2–3 h)* — the hard-coded "PCR 25 µL" preset, N stepper, overage chip, results table with ⚠️ flags and suggestion text.
-- ☐ **M10 — Template editor + Room** *(2–3 h)* — Room DB (templates + components), CRUD, the 2 seeded presets, edit/duplicate/delete.
-- ☐ **M11 — Settings** *(1 h)* — pipetting floor (DataStore Preferences), theme override, About + disclaimer screen.
+- ☑ **M7 — App shell** *(1–2 h)* — bottom nav (Solutions / Master Mix / Timers) + Settings, Material 3 theme with **dark mode**, `AppContainer`.
+- ☑ **M8 — Solutions screens** *(2–3 h)* — Powder + Dilute forms wired to the M2/M3 solvers, live result, unit dropdowns, numeric keyboard, error/warning display, copy button.
+- ☑ **M9 — Master mix screen** *(2–3 h)* — preset picker, N stepper, overage chips, results table with ⚠️ flags and suggestion text.
+- ☑ **M10 — Template editor + SQLite** *(2–3 h)* — SQLite DB (`LabBenchDatabase` for templates + components), CRUD, the 2 seeded presets, edit/duplicate/delete.
+- ☑ **M11 — Settings** *(1 h)* — pipetting floor, theme override, exact-alarm & notification permission status, About + disclaimer screen.
 
-> 🧪 **Gate B:** tap through Solutions + Master Mix in airplane mode. Use it for a real (or imagined) PCR setup. Fix anything clunky *now*.
+> 🧪 **Gate B:** tap through Solutions + Master Mix in airplane mode on emulator/phone. Fix anything clunky *now*.
 
 ## Phase C — Timers on a real device
 
-- ☐ **M12 — Timer UI (in memory)** *(2–3 h)* — quick timer, sequence editor, running cards (pause / +1 min / stop), driven by the M6 engine with an in-app ticker.
-- ☐ **M13 — Notifications** *(1–2 h)* — channels ("Timer running" low, "Timer finished" high + sound), `POST_NOTIFICATIONS` prompt, ongoing chronometer countdown notification, "Start next step" / "Dismiss" actions.
-- ☐ **M14 — Exact alarms + persistence** *(2–3 h)* — `setAlarmClock`, the `SCHEDULE_EXACT_ALARM` check + onboarding + settings deep-link, the inexact fallback + red banner, running timers saved in Room, rescheduling on app start / boot / permission change.
+- ☑ **M12 — Timer UI** *(2–3 h)* — quick timer, sequence editor, running cards (pause / +1 min / stop / start next step), driven by the M6 engine with an in-app ticker.
+- ☑ **M13 — Notifications** *(1–2 h)* — channels ("Timer running" low, "Timer finished" high + sound), `POST_NOTIFICATIONS` prompt, ongoing chronometer countdown notification, "Start next step" / "Dismiss" actions.
+- ☑ **M14 — Exact alarms + persistence** *(2–3 h)* — `setAlarmClock`, the `SCHEDULE_EXACT_ALARM` check + rationale dialog + settings deep-link, the inexact fallback + red banner, running timers saved in SQLite, rescheduling on app start / boot / permission change.
 - ☐ **M15 — Torture testing** *(1–2 h)* — run the checklist below on an emulator **and** a real phone (Samsung/Xiaomi are the strictest about battery).
 
   ```
