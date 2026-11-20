@@ -375,7 +375,7 @@ fun ExactAlarmRationaleDialog(
         text = {
             Text(
                 "Android 14+ pauses background timers during battery saving (Doze) unless " +
-                    "Alarms & reminders is allowed for LabBench. Enabling it ensures incubations " +
+                    "Alarms & reminders is allowed for MolFlask. Enabling it ensures incubations " +
                     "and spins alert you on the exact second even with the screen off."
             )
         },

@@ -19,7 +19,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.hugoapps.labbench"
+        applicationId = "com.hugoapps.molflask"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

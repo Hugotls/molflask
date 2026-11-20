@@ -91,7 +91,7 @@ fun LabBenchApp(
                     TopAppBar(
                         title = {
                             Text(
-                                text = "LabBench · ${currentTab.label}",
+                                text = "MolFlask · ${currentTab.label}",
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -173,7 +173,7 @@ fun LabBenchApp(
         if (!settings.disclaimerAccepted) {
             AlertDialog(
                 onDismissRequest = {},
-                title = { Text("Welcome to LabBench") },
+                title = { Text("Welcome to MolFlask") },
                 text = {
                     Text(
                         text = SCIENTIFIC_DISCLAIMER_TEXT,

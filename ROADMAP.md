@@ -50,14 +50,14 @@ Legend: ☐ todo · ◐ in progress · ☑ done
   ```
   adb shell dumpsys deviceidle force-idle      # simulate Doze
   adb shell dumpsys deviceidle unforce
-  adb shell am kill com.hugoapps.labbench      # process death
+  adb shell am kill com.hugoapps.molflask      # process death
   adb reboot                                   # alarms must be rescheduled
   ```
 
   **M15 Real-Device Checklist:**
   - [ ] **Doze & process death:** Start timer → `force-idle` / swipe app away / `adb shell am kill` → alert fires on time with screen locked; `adb reboot` reschedules active timers & shows missed-alarm notice if expired while off.
-  - [ ] **Exact-alarm revocation mid-run (Android 14+):** Start a 2-min timer → revoke *Alarms & reminders* in system settings → return to LabBench → red banner appears immediately and timer still fires via `setAndAllowWhileIdle()` fallback; re-granting switches back to exact `setAlarmClock()`.
-  - [ ] **Ongoing notification swipe-away:** Swipe away running countdown notification → alarm still fires on time in background; resuming LabBench silently re-posts the ongoing countdown with zero sound/vibration.
+  - [ ] **Exact-alarm revocation mid-run (Android 14+):** Start a 2-min timer → revoke *Alarms & reminders* in system settings → return to MolFlask → red banner appears immediately and timer still fires via `setAndAllowWhileIdle()` fallback; re-granting switches back to exact `setAlarmClock()`.
+  - [ ] **Ongoing notification swipe-away:** Swipe away running countdown notification → alarm still fires on time in background; resuming MolFlask silently re-posts the ongoing countdown with zero sound/vibration.
   - [ ] **Wall-clock jump & timezone toggle:** Start a 5-min timer → manually shift system clock `+1h` (and in a second run `-1h`) and toggle timezone → countdown stays at ~5 min remaining and fires on real elapsed time (no premature expiry or 1 h delay).
   - [ ] **DB v1 → v2 upgrade:** Install over an existing v1 debug build with custom templates, sequences, and an active timer → verify lossless migration.
   - [ ] **Lab audibility & One UI battery rules:** Confirm alert plays on the **Alarm** volume stream (`USAGE_ALARM`) with distinct vibration when Media/Ring are low; verify Samsung "Sleeping / Deep sleeping apps" interaction.

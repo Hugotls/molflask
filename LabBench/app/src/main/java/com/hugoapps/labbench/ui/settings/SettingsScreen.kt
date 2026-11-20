@@ -209,7 +209,7 @@ fun SettingsScreen(
             // About & Disclaimer (SPEC §8)
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("About LabBench", style = MaterialTheme.typography.titleMedium)
+                    Text("About MolFlask", style = MaterialTheme.typography.titleMedium)
                     Text(
                         text = "Version 1.0.0 · 100% offline · Collects no personal data.",
                         style = MaterialTheme.typography.bodySmall,
@@ -229,5 +229,5 @@ fun SettingsScreen(
 }
 
 const val SCIENTIFIC_DISCLAIMER_TEXT =
-    "LabBench is a calculation aid. Always double-check critical values against your protocol. " +
+    "MolFlask is a calculation aid. Always double-check critical values against your protocol. " +
         "You are responsible for your experiments."

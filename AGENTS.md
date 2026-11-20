@@ -1,8 +1,10 @@
-# AGENTS.md — LabBench Android App
+# AGENTS.md — MolFlask Android App
 
 Practical reference for coding agents working in `C:\HugoAPPs\android-lab-app\`.
 
-## 1. Repository Layout
+## 1. Repository Layout & Identity
+- **App brand & `applicationId`:** **MolFlask** (`com.hugoapps.molflask`).
+- **Internal Gradle root & Kotlin namespace (intentionally unchanged):** Gradle project directory `LabBench/` (`rootProject.name = "LabBench"`) and Kotlin `namespace = "com.hugoapps.labbench"` remain unchanged—do not rename folders, packages, or internal classes (`LabBenchApp`, `LabBenchDatabase`, `LabBenchApplication`).
 - **Repo root:** `C:\HugoAPPs\android-lab-app\`
   - `SPEC.md` — v1.0 product spec, formulas, golden test cases, alarm design.
   - `ROADMAP.md` — milestones & M15 real-device verification checklist.
@@ -44,5 +46,5 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
    - **Never** declare `USE_EXACT_ALARM` (use `SCHEDULE_EXACT_ALARM` + inexact fallback + user rationale).
    - **Never** add a Foreground Service (`<service>` / `FOREGROUND_SERVICE*`) for timers.
 5. **Test integrity:** Never edit, weaken, or skip existing tests to make a build pass. Only add tests or fix implementation bugs.
-6. **No irreversible / release actions without explicit instruction:** Do not run `git commit`, switch branches, push, change `applicationId` (`com.hugoapps.labbench`), generate keystores, or create/commit `keystore.properties` or `.jks` files.
+6. **No irreversible / release actions without explicit instruction:** Do not run `git commit`, switch branches, push, change `applicationId` (`com.hugoapps.molflask`), generate keystores, or create/commit `keystore.properties` or `.jks` files.
 7. **Keep edits scoped:** Limit changes strictly to the active task; avoid unrelated refactors, dependency upgrades in `libs.versions.toml`, or formatting sweeps.

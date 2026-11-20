@@ -1,6 +1,6 @@
-# LabBench — offline wet-lab bench companion (Android)
+# MolFlask — offline wet-lab bench companion (Android)
 
-Status: 🚀 **Code & R8 Release Bundle Complete (M0–M16 done, M17 ready for your keystore).** See [PLAY_STORE_LAUNCH.md](PLAY_STORE_LAUNCH.md) for signing & Play Console steps.
+Status: 🚀 **Code & R8 Release Bundle Complete (M0–M16 done, M17 ready for your keystore).** Package ID: `com.hugoapps.molflask`. See [PLAY_STORE_LAUNCH.md](PLAY_STORE_LAUNCH.md) for signing & Play Console steps.
 
 An offline, glove-friendly Android app for the three daily bench jobs: **making solutions, building master mixes, and timing multi-step protocols.**
 

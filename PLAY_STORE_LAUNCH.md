@@ -1,6 +1,6 @@
-# Play Store Launch Guide — LabBench (M17–M20)
+# Play Store Launch Guide — MolFlask (M17–M20)
 
-> Before your **first** Play Console upload, double-check `applicationId` in `LabBench/app/build.gradle.kts` (`com.hugoapps.labbench`). **It can never be changed once uploaded.**
+> Before your **first** Play Console upload, confirm `applicationId` in `LabBench/app/build.gradle.kts` (`com.hugoapps.molflask`). **It can never be changed once uploaded.**
 
 ---
 
@@ -10,12 +10,12 @@ Run this in PowerShell inside `C:\HugoAPPs\android-lab-app\LabBench`:
 
 ```powershell
 & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v `
-  -keystore labbench-upload.jks `
+  -keystore molflask-upload.jks `
   -keyalg RSA -keysize 2048 -validity 10000 `
-  -alias labbench
+  -alias molflask
 ```
 
-1. Copy `labbench-upload.jks` to an encrypted cloud folder / USB drive (if you lose it, you have to request a Play App Signing key reset).
+1. Copy `molflask-upload.jks` to an encrypted cloud folder / USB drive (if you lose it, you have to request a Play App Signing key reset).
 2. Copy `keystore.properties.example` to `keystore.properties` and fill in your passwords. (Both `*.jks` and `keystore.properties` are already in `.gitignore`.)
 
 ---
@@ -42,12 +42,12 @@ Your uploadable Play Store bundle will be at:
 
 ## 4. Play Console Store Listing Copy
 
-- **App Name:** `LabBench — Wet-Lab Toolkit`
+- **App Name:** `MolFlask: Wet-Lab & Timers`
 - **Category:** `Tools` (or `Education`)
 - **Short Description (≤ 80 chars):**
   `Offline wet-lab calculator: molarity, dilutions, master mixes & chained timers.`
 - **Full Description:**
-  > LabBench is an offline, dark-mode-ready bench companion built for molecular biology and wet-lab workflows. Zero accounts, zero ads, and works in basement labs with no signal.
+  > MolFlask is an offline, dark-mode-ready bench companion built for molecular biology and wet-lab workflows. Zero accounts, zero ads, and works in basement labs with no signal.
   >
   > **1. Solution & Dilution Solvers**
   > • Make solutions from powder (m = C · V · MW / purity) — fill any 3 fields to solve the 4th.
@@ -63,7 +63,7 @@ Your uploadable Play Store bundle will be at:
   > • Quick timers and saved multi-step sequences with "Wait for me" or "Auto-advance" modes and optional pre-alerts.
   > • Run up to 6 parallel timers with glove-friendly controls, lock-screen "Start next step" actions, and exact-alarm reliability across Doze and device reboots.
   >
-  > *Disclaimer: LabBench is a calculation aid. Always double-check critical values against your protocol.*
+  > *Disclaimer: MolFlask is a calculation aid. Always double-check critical values against your protocol.*
 
 ---
 
@@ -71,7 +71,7 @@ Your uploadable Play Store bundle will be at:
 
 - **Data Safety:** *"Does your app collect or share any of the required user data types?"* → **No.**
 - **Ads:** **No, my app does not contain ads.**
-- **Exact Alarms:** LabBench uses `SCHEDULE_EXACT_ALARM` (user-granted) rather than `USE_EXACT_ALARM`, so it does not require the alarm-clock exemption declaration.
+- **Exact Alarms:** MolFlask uses `SCHEDULE_EXACT_ALARM` (user-granted) rather than `USE_EXACT_ALARM`, so it does not require the alarm-clock exemption declaration.
 - **Content Rating:** Complete the IARC questionnaire (no violence, no user-generated content, no social features → Everyone / PEGI 3).
 
 ---
