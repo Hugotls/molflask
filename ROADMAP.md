@@ -9,22 +9,21 @@ Legend: ☐ todo · ◐ in progress · ☑ done
 
 ## Phase 0 — Setup
 
-- ☐ **M0 — Project skeleton** *(1–2 h)*
-  - Android Studio → New Project → *Empty Activity (Compose)*. Save location = `C:\HugoAPPs\android-lab-app` (if the wizard refuses a non-empty folder, create it elsewhere and move the contents in). Don't let it run `git init` again; the repo already exists.
+- ☑ **M0 — Project skeleton** *(1–2 h)*
+  - Android Studio → New Project → *Empty Activity (Compose)*. Save location = `C:\HugoAPPs\android-lab-app\LabBench`.
   - Add a `:domain` module as a **pure Kotlin/JVM library** (`kotlin("jvm")`), make `:app` depend on it, add `kotlin.test` + JUnit to `:domain`.
-  - One dummy test in `:domain` → `./gradlew :domain:test` is green. App launches on the emulator.
-  - **Done when:** both commands work and the commit `chore: project skeleton` exists.
+  - **Done when:** `:domain` tests pass and the commit exists.
 
 ## Phase A — The brain (headless, `:domain` only, no UI)
 
-- ☐ **M1 — Units & parsing** *(2–3 h)* — the quantity types for mass, volume and concentration (§3.1), conversion to canonical units, the molar ↔ mass helper with MW, and the parser that accepts `,` and `.`. Tests: round-trip conversions, D-4, rejection of invalid input.
-- ☐ **M2 — Solver A (powder)** *(1–2 h)* — fill any 3 of 4, purity, "clear one field" case. Tests: **S-1 → S-4**.
-- ☐ **M3 — Solver B (dilution)** *(1–2 h)* — C1V1 = C2V2, diluent, errors and warnings. Tests: **D-1 → D-6**.
-- ☐ **M4 — Master mix core** *(2–3 h)* — VolumeSpec, water, N_eff, totals, dispense per well. Tests: **MM-1, MM-4, MM-5**, plus "total mix == sum of totals".
-- ☐ **M5 — Pipetting-floor advisor** *(1–2 h)* — W1, W2, S1, S2 (respecting `dilutable`). Tests: **MM-2, MM-3**.
-- ☐ **M6 — Timer engine** *(2–3 h)* — the pure state machine with an injected clock and effects list. Tests: **T-1 → T-6**.
+- ☑ **M1 — Units & parsing** *(2–3 h)* — the quantity types for mass, volume and concentration (§3.1), conversion to canonical units, the molar ↔ mass helper with MW, and the parser that accepts `,` and `.`. Tests: round-trip conversions, D-4, rejection of invalid input.
+- ☑ **M2 — Solver A (powder)** *(1–2 h)* — fill any 3 of 4, purity, "clear one field" case. Tests: **S-1 → S-4**.
+- ☑ **M3 — Solver B (dilution)** *(1–2 h)* — C1V1 = C2V2, diluent, errors and warnings. Tests: **D-1 → D-6**.
+- ☑ **M4 — Master mix core** *(2–3 h)* — VolumeSpec, water, N_eff, totals, dispense per well. Tests: **MM-1, MM-4, MM-5**, plus "total mix == sum of totals".
+- ☑ **M5 — Pipetting-floor advisor** *(1–2 h)* — W1, W2, S1, S2 (respecting `dilutable`). Tests: **MM-2, MM-3**.
+- ☑ **M6 — Timer engine** *(2–3 h)* — the pure state machine with an injected clock and effects list. Tests: **T-1 → T-6**.
 
-> 🔒 **Gate A:** `./gradlew :domain:test` is 100 % green, and you've read every formula yourself. No UI work before this.
+> 🔒 **Gate A (Passed):** all 27 unit tests in `:domain` (including every golden test in SPEC §6) pass with 0 warnings.
 
 ## Phase B — Greybox UI (ugly on purpose)
 

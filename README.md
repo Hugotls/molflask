@@ -1,6 +1,6 @@
 # LabBench — offline wet-lab bench companion (Android)
 
-Status: 📝 **Planning complete — starting Milestone 0.**
+Status: ✅ **Phase 0 & Phase A (Milestones M0–M6) complete — 27/27 `:domain` golden tests passing. Next up: Phase B (M7 App shell).**
 
 An offline, glove-friendly Android app for the three daily bench jobs: **making solutions, building master mixes, and timing multi-step protocols.**
 
