@@ -6,12 +6,14 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.hugoapps.labbench.R
@@ -54,7 +59,7 @@ fun <U> NumberWithUnitField(
     modifier: Modifier = Modifier,
     placeholder: String = "Leave blank to solve",
     supportingText: String? = null,
-    isSolvedHighlight: Boolean = false
+    imeAction: ImeAction = ImeAction.Next
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -68,7 +73,10 @@ fun <U> NumberWithUnitField(
             placeholder = { Text(placeholder) },
             supportingText = supportingText?.let { text -> { Text(text) } },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                imeAction = imeAction
+            ),
             trailingIcon = if (value.isNotEmpty()) {
                 {
                     IconButton(onClick = { onValueChange("") }) {
@@ -91,6 +99,7 @@ fun <U> NumberWithUnitField(
             options = units,
             optionLabel = unitLabel,
             onSelected = onUnitSelected,
+            contentDescriptionText = "Unit for $label, currently ${unitLabel(selectedUnit)}",
             modifier = Modifier.padding(top = 8.dp)
         )
     }
@@ -102,17 +111,28 @@ fun <T> UnitDropdownButton(
     options: List<T>,
     optionLabel: (T) -> String,
     onSelected: (T) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentDescriptionText: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
         OutlinedButton(
             onClick = { expanded = true },
-            modifier = Modifier.width(104.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .widthIn(min = 92.dp)
+                .then(
+                    if (contentDescriptionText != null) {
+                        Modifier.semantics { contentDescription = contentDescriptionText }
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             Text(
                 text = optionLabel(selected),
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
         }
         DropdownMenu(

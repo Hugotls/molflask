@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -36,10 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hugoapps.labbench.R
@@ -59,6 +64,7 @@ fun MasterMixScreen(
     var templateMenuExpanded by remember { mutableStateOf(false) }
     var editingExisting by remember { mutableStateOf(false) }
     var creatingNew by remember { mutableStateOf(false) }
+    var confirmDeleteTemplate by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -116,7 +122,7 @@ fun MasterMixScreen(
             TextButton(onClick = viewModel::duplicateSelected) { Text("Duplicate") }
             TextButton(onClick = { creatingNew = true }) { Text("+ New") }
             if (state.templates.size > 1) {
-                TextButton(onClick = viewModel::deleteSelected) { Text("Delete") }
+                TextButton(onClick = { confirmDeleteTemplate = true }) { Text("Delete") }
             }
         }
 
@@ -129,7 +135,9 @@ fun MasterMixScreen(
             FilledTonalButton(
                 onClick = { viewModel.incrementReactions(-1) },
                 enabled = state.reactions > 1,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier
+                    .size(56.dp)
+                    .semantics { contentDescription = "Decrease reactions" }
             ) {
                 Text("−", style = MaterialTheme.typography.titleLarge)
             }
@@ -145,7 +153,9 @@ fun MasterMixScreen(
             )
             FilledTonalButton(
                 onClick = { viewModel.incrementReactions(1) },
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier
+                    .size(56.dp)
+                    .semantics { contentDescription = "Increase reactions" }
             ) {
                 Text("+", style = MaterialTheme.typography.titleLarge)
             }
@@ -196,6 +206,28 @@ fun MasterMixScreen(
             onSave = { created ->
                 viewModel.createTemplate(created)
                 creatingNew = false
+            }
+        )
+    }
+
+    if (confirmDeleteTemplate && state.selectedTemplate != null) {
+        val current = state.selectedTemplate!!
+        AlertDialog(
+            onDismissRequest = { confirmDeleteTemplate = false },
+            title = { Text("Delete Template?") },
+            text = { Text("Remove '${current.template.name}' permanently?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteSelected()
+                        confirmDeleteTemplate = false
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteTemplate = false }) { Text("Cancel") }
             }
         )
     }

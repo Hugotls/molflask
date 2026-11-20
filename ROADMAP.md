@@ -55,8 +55,8 @@ Legend: ☐ todo · ◐ in progress · ☑ done
 
 ## Phase D — Ship
 
-- ☐ **M16 — Polish pass** *(2–3 h)* — app icon, empty states, font scale 200 %, rotation, TalkBack labels on timer buttons, final copy.
-- ☐ **M17 — Release build** *(1–2 h)* — **choose the final applicationId**, upload keystore (back it up in 2 places!), R8, version 1.0.0, a privacy-policy page (e.g. a GitHub Pages one-pager: "collects no data").
+- ☑ **M16 — Polish pass** *(2–3 h)* — custom Erlenmeyer adaptive app icon (+ monochrome), empty states, 200 % font-scale resilience, `imePadding`, delete confirmation dialogs, TalkBack labels on steppers & timer controls.
+- ◐ **M17 — Release build** *(1–2 h)* — R8 verified (`:app:bundleRelease` + `:app:lintVitalRelease` green), `keystore.properties` signing wiring ready, privacy policy page (`docs/privacy-policy.html`) & Play Store guide (`PLAY_STORE_LAUNCH.md`) written. **Remaining:** confirm final `applicationId` & generate upload keystore locally (`PLAY_STORE_LAUNCH.md` §1).
 - ☐ **M18 — Play Console** *(2 h + waiting)* — developer account (US\$25 one-time), store listing, Data safety ("no data collected"), content rating, internal testing → **closed test with 18–20 testers** (at least 12 must stay opted in for 14 consecutive days, and actually use it).
 - ☐ **M19 — Closed-test period (14 days)** — fix tester bug reports only. **→ Start the Roblox project (`../roblox-genetics/ROADMAP.md` M0–M4) in parallel.**
 - ☐ **M20 — Production** — apply for production access, publish 1.0.0, and post the GitHub repo + Play link in your CV.

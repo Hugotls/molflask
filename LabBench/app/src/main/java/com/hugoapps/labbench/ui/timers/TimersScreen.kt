@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -39,7 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -66,6 +71,7 @@ fun TimersScreen(
 
     var showQuickTimerDialog by remember { mutableStateOf(false) }
     var editingSequence by remember { mutableStateOf<TimerSequence?>(null) }
+    var deletingSequence by remember { mutableStateOf<TimerSequence?>(null) }
     var creatingSequence by remember { mutableStateOf(false) }
     var showExactAlarmDialog by remember { mutableStateOf(false) }
 
@@ -169,7 +175,8 @@ fun TimersScreen(
             // Active timers section
             Text(
                 text = "Active Timers (${state.activeTimers.size}/${TimerCoordinator.MAX_PARALLEL_TIMERS})",
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }
             )
 
             if (state.activeTimers.isEmpty()) {
@@ -208,7 +215,8 @@ fun TimersScreen(
             ) {
                 Text(
                     text = "Saved Sequences",
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() }
                 )
                 TextButton(onClick = { creatingSequence = true }) {
                     Text("+ New Sequence")
@@ -223,7 +231,7 @@ fun TimersScreen(
                         viewModel.startSequence(seq)
                     },
                     onEdit = { editingSequence = seq },
-                    onDelete = { viewModel.deleteSequence(seq.id) }
+                    onDelete = { deletingSequence = seq }
                 )
             }
 
@@ -287,6 +295,27 @@ fun TimersScreen(
                 alarmScheduler.buildRequestExactAlarmIntent()?.let { context.startActivity(it) }
             },
             onDismiss = { showExactAlarmDialog = false }
+        )
+    }
+
+    deletingSequence?.let { seq ->
+        AlertDialog(
+            onDismissRequest = { deletingSequence = null },
+            title = { Text("Delete Sequence?") },
+            text = { Text("Remove '${seq.name}' permanently?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteSequence(seq.id)
+                        deletingSequence = null
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingSequence = null }) { Text("Cancel") }
+            }
         )
     }
 }
@@ -360,7 +389,7 @@ private fun ActiveTimerCard(
                 style = MaterialTheme.typography.displaySmall
             )
 
-            // Large glove-friendly controls (>= 56 dp height per SPEC §7)
+            // Large glove-friendly controls (>= 56 dp height per SPEC §7) with TalkBack labels
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -372,16 +401,19 @@ private fun ActiveTimerCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(56.dp)
+                                .semantics { contentDescription = "Pause ${timer.sequence.name}" }
                         ) {
-                            Icon(painter = painterResource(R.drawable.ic_pause), contentDescription = "Pause")
+                            Icon(painter = painterResource(R.drawable.ic_pause), contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pause")
+                            Text("Pause", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         FilledTonalButton(
                             onClick = onAddMinute,
-                            modifier = Modifier.height(56.dp)
+                            modifier = Modifier
+                                .height(56.dp)
+                                .semantics { contentDescription = "Add 1 minute to ${timer.sequence.name}" }
                         ) {
-                            Text("+1m")
+                            Text("+1m", maxLines = 1, softWrap = false)
                         }
                     }
                     is RunState.Paused -> {
@@ -390,16 +422,19 @@ private fun ActiveTimerCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(56.dp)
+                                .semantics { contentDescription = "Resume ${timer.sequence.name}" }
                         ) {
-                            Icon(painter = painterResource(R.drawable.ic_play), contentDescription = "Resume")
+                            Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Resume")
+                            Text("Resume", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         FilledTonalButton(
                             onClick = onAddMinute,
-                            modifier = Modifier.height(56.dp)
+                            modifier = Modifier
+                                .height(56.dp)
+                                .semantics { contentDescription = "Add 1 minute to ${timer.sequence.name}" }
                         ) {
-                            Text("+1m")
+                            Text("+1m", maxLines = 1, softWrap = false)
                         }
                     }
                     is RunState.AwaitingUser -> {
@@ -408,10 +443,11 @@ private fun ActiveTimerCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(56.dp)
+                                .semantics { contentDescription = "Start next step of ${timer.sequence.name}" }
                         ) {
-                            Icon(painter = painterResource(R.drawable.ic_play), contentDescription = "Start next step")
+                            Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Start Next Step")
+                            Text("Start Next", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     RunState.Finished -> Unit
@@ -419,9 +455,11 @@ private fun ActiveTimerCard(
 
                 OutlinedButton(
                     onClick = onStop,
-                    modifier = Modifier.height(56.dp)
+                    modifier = Modifier
+                        .height(56.dp)
+                        .semantics { contentDescription = "Stop ${timer.sequence.name}" }
                 ) {
-                    Icon(painter = painterResource(R.drawable.ic_stop), contentDescription = "Stop timer")
+                    Icon(painter = painterResource(R.drawable.ic_stop), contentDescription = null)
                 }
             }
         }

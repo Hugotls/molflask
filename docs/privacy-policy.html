@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LabBench — Privacy Policy</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      max-width: 720px;
+      margin: 40px auto;
+      padding: 0 20px;
+      line-height: 1.65;
+      color: #1a2426;
+      background: #f6fafa;
+    }
+    h1, h2 { color: #005a5b; }
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+    .meta { color: #546e7a; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>LabBench Privacy Policy</h1>
+    <p class="meta">Effective date: November 20, 2026</p>
+
+    <h2>1. Summary</h2>
+    <p>
+      <strong>LabBench collects no personal data, sends no network requests, and uses no analytics or advertising SDKs.</strong>
+      The app runs 100% offline on your device.
+    </p>
+
+    <h2>2. Data Stored Locally on Your Device</h2>
+    <p>
+      Your custom master-mix templates, saved timer sequences, active timers, and app preferences (such as your pipetting floor and theme choice) are stored exclusively in local storage (SQLite / SharedPreferences) on your Android device. This data never leaves your phone unless you use Android's built-in device backup.
+    </p>
+
+    <h2>3. Permissions Used</h2>
+    <ul>
+      <li><strong>Alarms &amp; reminders (SCHEDULE_EXACT_ALARM):</strong> Used only to fire your lab timers on time when the screen is off or the device is in Doze mode.</li>
+      <li><strong>Notifications (POST_NOTIFICATIONS):</strong> Used only to show active timer countdowns and step-completion alerts.</li>
+      <li><strong>Run at startup (RECEIVE_BOOT_COMPLETED):</strong> Used only to restore active lab timers after a phone reboot.</li>
+    </ul>
+
+    <h2>4. Third-Party Services</h2>
+    <p>
+      LabBench does not integrate any third-party analytics, crash reporters, ad networks, or cloud backends.
+    </p>
+
+    <h2>5. Scientific Disclaimer</h2>
+    <p>
+      LabBench is a calculation aid. Always double-check critical values against your protocol. You are responsible for your experiments.
+    </p>
+
+    <h2>6. Contact</h2>
+    <p>
+      If you have questions about this privacy policy, please open an issue on the project's GitHub repository or email the developer via the contact address listed on the Google Play Store page.
+    </p>
+  </div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # LabBench — offline wet-lab bench companion (Android)
 
-Status: ✅ **Phase 0, A, B & C code complete (M0–M14) — `:domain:test` + `:app:assembleDebug` green! Next up: M15 device/emulator testing & Phase D (Polish + Ship).**
+Status: 🚀 **Code & R8 Release Bundle Complete (M0–M16 done, M17 ready for your keystore).** See [PLAY_STORE_LAUNCH.md](PLAY_STORE_LAUNCH.md) for signing & Play Console steps.
 
 An offline, glove-friendly Android app for the three daily bench jobs: **making solutions, building master mixes, and timing multi-step protocols.**
 
