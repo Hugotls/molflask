@@ -29,7 +29,7 @@ data class DilutionInput(
 data class PipettingWarning(
     val stockVolumeUl: Double,
     val pipettingFloorUl: Double,
-    val suggestedPreDilutionFactor: Int,
+    val suggestedPreDilutionFactor: Int?,
     val message: String
 )
 
@@ -49,6 +49,7 @@ sealed interface DilutionResult {
 
 object DilutionSolver {
     private val CANDIDATE_FACTORS = intArrayOf(2, 5, 10, 20, 50, 100, 200, 500, 1000)
+    private const val EPS = 1e-9
 
     fun solve(input: DilutionInput): DilutionResult {
         if (input.c1 != null && (!input.c1.value.isFinite() || input.c1.value <= 0.0)) {
@@ -146,15 +147,34 @@ object DilutionSolver {
         val diluentVolume = Volume.fromLiters(diluentLiters, finalV2.unit)
 
         val v1Ul = finalV1.toMicroliters()
-        val warning = if (v1Ul < input.pipettingFloorUl) {
-            val minFactor = ceil(input.pipettingFloorUl / v1Ul).toInt().coerceAtLeast(2)
-            val chosenFactor = CANDIDATE_FACTORS.firstOrNull { it >= minFactor } ?: minFactor
+        val v2Ul = finalV2.toMicroliters()
+        val warning = if (v1Ul + EPS < input.pipettingFloorUl) {
+            val rawMinFactor = ceil((input.pipettingFloorUl - EPS) / v1Ul)
+            val minFactor = if (rawMinFactor.isFinite() && rawMinFactor <= Int.MAX_VALUE.toDouble()) {
+                rawMinFactor.toInt().coerceAtLeast(2)
+            } else {
+                null
+            }
+            val chosenFactor = CANDIDATE_FACTORS.firstOrNull { f ->
+                val newVolUl = v1Ul * f
+                newVolUl + EPS >= input.pipettingFloorUl && newVolUl <= v2Ul + EPS
+            } ?: minFactor?.takeIf { f ->
+                val newVolUl = v1Ul * f
+                newVolUl + EPS >= input.pipettingFloorUl && newVolUl <= v2Ul + EPS
+            }
+            val message = if (chosenFactor != null) {
+                "Stock volume (${finalV1.format()}) is below the ${input.pipettingFloorUl} µL pipetting floor. " +
+                    "Consider an intermediate 1:$chosenFactor pre-dilution first."
+            } else {
+                "Stock volume (${finalV1.format()}) is below the ${input.pipettingFloorUl} µL pipetting floor, " +
+                    "and final volume (${finalV2.format()}) is too small for an intermediate pre-dilution. " +
+                    "Consider preparing a larger final volume."
+            }
             PipettingWarning(
                 stockVolumeUl = v1Ul,
                 pipettingFloorUl = input.pipettingFloorUl,
                 suggestedPreDilutionFactor = chosenFactor,
-                message = "Stock volume (${finalV1.format()}) is below the ${input.pipettingFloorUl} µL pipetting floor. " +
-                    "Consider an intermediate 1:$chosenFactor pre-dilution first."
+                message = message
             )
         } else {
             null

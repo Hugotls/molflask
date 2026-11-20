@@ -24,7 +24,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        if (intent?.getBooleanExtra(AlarmScheduler.EXTRA_OPEN_TIMERS_TAB, false) == true) {
+        if (savedInstanceState == null &&
+            intent?.getBooleanExtra(AlarmScheduler.EXTRA_OPEN_TIMERS_TAB, false) == true
+        ) {
             openTimersTabSignal += 1
         }
 
@@ -43,6 +45,11 @@ class MainActivity : ComponentActivity() {
                 openTimersTabSignal = openTimersTabSignal
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as LabBenchApplication).container.timerCoordinator.onAppResumed()
     }
 
     override fun onNewIntent(intent: Intent) {

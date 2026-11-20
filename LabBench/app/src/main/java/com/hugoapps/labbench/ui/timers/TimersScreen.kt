@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,7 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,11 +70,13 @@ fun TimersScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var showQuickTimerDialog by remember { mutableStateOf(false) }
-    var editingSequence by remember { mutableStateOf<TimerSequence?>(null) }
-    var deletingSequence by remember { mutableStateOf<TimerSequence?>(null) }
-    var creatingSequence by remember { mutableStateOf(false) }
-    var showExactAlarmDialog by remember { mutableStateOf(false) }
+    var showQuickTimerDialog by rememberSaveable { mutableStateOf(false) }
+    var editingSequenceId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var deletingSequenceId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var creatingSequence by rememberSaveable { mutableStateOf(false) }
+    var showExactAlarmDialog by rememberSaveable { mutableStateOf(false) }
+    val editingSequence = editingSequenceId?.let { id -> state.sequences.firstOrNull { it.id == id } }
+    val deletingSequence = deletingSequenceId?.let { id -> state.sequences.firstOrNull { it.id == id } }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -230,8 +233,8 @@ fun TimersScreen(
                         requestNotificationsIfNeeded()
                         viewModel.startSequence(seq)
                     },
-                    onEdit = { editingSequence = seq },
-                    onDelete = { deletingSequence = seq }
+                    onEdit = { editingSequenceId = seq.id },
+                    onDelete = { deletingSequenceId = seq.id }
                 )
             }
 
@@ -280,10 +283,10 @@ fun TimersScreen(
     editingSequence?.let { seq ->
         SequenceEditorDialog(
             initial = seq,
-            onDismiss = { editingSequence = null },
+            onDismiss = { editingSequenceId = null },
             onSave = { id, name, autoAdvance, steps ->
                 viewModel.saveSequence(id, name, autoAdvance, steps)
-                editingSequence = null
+                editingSequenceId = null
             }
         )
     }
@@ -300,21 +303,21 @@ fun TimersScreen(
 
     deletingSequence?.let { seq ->
         AlertDialog(
-            onDismissRequest = { deletingSequence = null },
+            onDismissRequest = { deletingSequenceId = null },
             title = { Text("Delete Sequence?") },
             text = { Text("Remove '${seq.name}' permanently?") },
             confirmButton = {
                 Button(
                     onClick = {
                         viewModel.deleteSequence(seq.id)
-                        deletingSequence = null
+                        deletingSequenceId = null
                     }
                 ) {
                     Text("Delete")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deletingSequence = null }) { Text("Cancel") }
+                TextButton(onClick = { deletingSequenceId = null }) { Text("Cancel") }
             }
         )
     }
@@ -400,7 +403,7 @@ private fun ActiveTimerCard(
                             onClick = onPause,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp)
+                                .heightIn(min = 56.dp)
                                 .semantics { contentDescription = "Pause ${timer.sequence.name}" }
                         ) {
                             Icon(painter = painterResource(R.drawable.ic_pause), contentDescription = null)
@@ -410,7 +413,7 @@ private fun ActiveTimerCard(
                         FilledTonalButton(
                             onClick = onAddMinute,
                             modifier = Modifier
-                                .height(56.dp)
+                                .heightIn(min = 56.dp)
                                 .semantics { contentDescription = "Add 1 minute to ${timer.sequence.name}" }
                         ) {
                             Text("+1m", maxLines = 1, softWrap = false)
@@ -421,7 +424,7 @@ private fun ActiveTimerCard(
                             onClick = onResume,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp)
+                                .heightIn(min = 56.dp)
                                 .semantics { contentDescription = "Resume ${timer.sequence.name}" }
                         ) {
                             Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null)
@@ -431,7 +434,7 @@ private fun ActiveTimerCard(
                         FilledTonalButton(
                             onClick = onAddMinute,
                             modifier = Modifier
-                                .height(56.dp)
+                                .heightIn(min = 56.dp)
                                 .semantics { contentDescription = "Add 1 minute to ${timer.sequence.name}" }
                         ) {
                             Text("+1m", maxLines = 1, softWrap = false)
@@ -442,7 +445,7 @@ private fun ActiveTimerCard(
                             onClick = onStartNext,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp)
+                                .heightIn(min = 56.dp)
                                 .semantics { contentDescription = "Start next step of ${timer.sequence.name}" }
                         ) {
                             Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null)
@@ -456,7 +459,7 @@ private fun ActiveTimerCard(
                 OutlinedButton(
                     onClick = onStop,
                     modifier = Modifier
-                        .height(56.dp)
+                        .heightIn(min = 56.dp)
                         .semantics { contentDescription = "Stop ${timer.sequence.name}" }
                 ) {
                     Icon(painter = painterResource(R.drawable.ic_stop), contentDescription = null)
@@ -510,7 +513,7 @@ private fun SequenceCard(
                 onClick = onStart,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
             ) {
                 Icon(painter = painterResource(R.drawable.ic_play), contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))

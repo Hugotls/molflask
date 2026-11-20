@@ -97,7 +97,7 @@ class TimerNotificationManager(private val context: Context) {
             .setContentIntent(openIntent)
             .build()
 
-        NotificationManagerCompat.from(context).notify(runningNotifId(instanceId), notification)
+        postNotification(runningNotifId(instanceId), notification)
     }
 
     fun cancelRunningCountdown(instanceId: Long) {
@@ -198,7 +198,23 @@ class TimerNotificationManager(private val context: Context) {
         )
         builder.addAction(R.drawable.ic_close, "Dismiss", dismissPi)
 
-        NotificationManagerCompat.from(context).notify(alertNotifId(instanceId), builder.build())
+        postNotification(alertNotifId(instanceId), builder.build())
+    }
+
+    private fun postNotification(notificationId: Int, notification: android.app.Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked concurrently on Android 13+; ignore safely.
+        }
     }
 
     private fun buildOpenAppIntent(instanceId: Long): PendingIntent {

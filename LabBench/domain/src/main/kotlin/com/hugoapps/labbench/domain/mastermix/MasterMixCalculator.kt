@@ -40,8 +40,8 @@ object MasterMixCalculator {
         for (component in template.components) {
             val v = when (val spec = component.volume) {
                 is VolumeSpec.Fixed -> {
-                    if (!spec.perReactionUl.isFinite() || spec.perReactionUl <= 0.0) {
-                        return MasterMixResult.Error("Component '${component.name}' volume must be greater than 0 µL.")
+                    if (!spec.perReactionUl.isFinite() || spec.perReactionUl < 0.0) {
+                        return MasterMixResult.Error("Component '${component.name}' volume cannot be negative.")
                     }
                     spec.perReactionUl
                 }
@@ -82,6 +82,7 @@ object MasterMixCalculator {
         val waterPerReactionUl = rawWaterPerReaction.coerceAtLeast(0.0)
         val waterTotalUl = waterPerReactionUl * effectiveReactions
 
+        var remainingWaterTotalUl = waterTotalUl
         val componentRows = template.components.mapIndexed { index, component ->
             val v = perReactionVolumes[index]
             val totalUl = if (component.addedPerWell) null else v * effectiveReactions
@@ -89,9 +90,12 @@ object MasterMixCalculator {
                 component = component,
                 perReactionUl = v,
                 masterMixTotalUl = totalUl,
-                availableWaterTotalUl = waterTotalUl,
+                availableWaterTotalUl = remainingWaterTotalUl,
                 pipettingFloorUl = pipettingFloorUl
             )
+            warning?.preDilutionSuggestion?.let { s2 ->
+                remainingWaterTotalUl = (remainingWaterTotalUl - s2.waterReductionUl).coerceAtLeast(0.0)
+            }
             MixRow(
                 name = component.name,
                 perReactionUl = v,

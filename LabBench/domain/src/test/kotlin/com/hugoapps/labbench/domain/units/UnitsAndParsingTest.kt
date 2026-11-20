@@ -62,4 +62,36 @@ class UnitsAndParsingTest {
         assertTrue(NumberParser.parsePositiveDouble("1 000") is ParseResult.Error)
         assertTrue(NumberParser.parsePositiveDouble("NaN") is ParseResult.Error)
     }
+
+    @Test
+    fun `non-negative parser accepts zero and positive decimals with dot or comma`() {
+        val zeroInt = NumberParser.parseNonNegativeDouble("0")
+        val zeroDot = NumberParser.parseNonNegativeDouble("0.0")
+        val zeroComma = NumberParser.parseNonNegativeDouble("0,0")
+        val negZero = NumberParser.parseNonNegativeDouble("-0")
+        val posComma = NumberParser.parseNonNegativeDouble("1,25")
+
+        assertTrue(zeroInt is ParseResult.Success)
+        assertTrue(zeroDot is ParseResult.Success)
+        assertTrue(zeroComma is ParseResult.Success)
+        assertTrue(negZero is ParseResult.Success)
+        assertTrue(posComma is ParseResult.Success)
+
+        assertEquals(0.0, zeroInt.getOrNull()!!, 1e-12)
+        assertEquals(0.0, zeroDot.getOrNull()!!, 1e-12)
+        assertEquals(0.0, zeroComma.getOrNull()!!, 1e-12)
+        assertEquals(0.0, negZero.getOrNull()!!, 1e-12)
+        assertEquals(1.25, posComma.getOrNull()!!, 1e-12)
+    }
+
+    @Test
+    fun `non-negative parser rejects empty, negative, thousands separators, and NaN`() {
+        assertTrue(NumberParser.parseNonNegativeDouble("") is ParseResult.Error)
+        assertTrue(NumberParser.parseNonNegativeDouble("   ") is ParseResult.Error)
+        assertTrue(NumberParser.parseNonNegativeDouble("-0.1") is ParseResult.Error)
+        assertTrue(NumberParser.parseNonNegativeDouble("-2.5") is ParseResult.Error)
+        assertTrue(NumberParser.parseNonNegativeDouble("1,000.0") is ParseResult.Error)
+        assertTrue(NumberParser.parseNonNegativeDouble("1.000,0") is ParseResult.Error)
+        assertTrue(NumberParser.parseNonNegativeDouble("NaN") is ParseResult.Error)
+    }
 }

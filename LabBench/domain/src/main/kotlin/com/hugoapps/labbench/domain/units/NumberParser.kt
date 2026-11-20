@@ -48,4 +48,22 @@ object NumberParser {
             }
         }
     }
+
+    /**
+     * Parses a non-negative (>= 0) number.
+     */
+    fun parseNonNegativeDouble(raw: String, fieldName: String = "Value"): ParseResult<Double> {
+        return when (val res = parseDouble(raw)) {
+            is ParseResult.Error -> res
+            is ParseResult.Success -> {
+                if (res.value < 0.0) {
+                    ParseResult.Error("$fieldName cannot be negative.")
+                } else if (res.value == 0.0) {
+                    ParseResult.Success(0.0)
+                } else {
+                    res
+                }
+            }
+        }
+    }
 }

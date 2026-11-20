@@ -29,8 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -60,18 +62,63 @@ private data class EditableComponent(
     val addedPerWell: Boolean
 )
 
+private val EditableComponentsSaver = listSaver<SnapshotStateList<EditableComponent>, Any>(
+    save = { list ->
+        buildList {
+            list.forEach { c ->
+                add(c.id)
+                add(c.name)
+                add(c.isFixed)
+                add(c.fixedUlText)
+                add(c.stockText)
+                add(c.stockUnit.name)
+                add(c.finalText)
+                add(c.finalUnit.name)
+                add(c.dilutable)
+                add(c.addedPerWell)
+            }
+        }
+    },
+    restore = { flat ->
+        mutableStateListOf<EditableComponent>().apply {
+            var i = 0
+            while (i + 9 < flat.size) {
+                val stockUnit = ConcentrationUnit.entries.firstOrNull { it.name == flat[i + 5] as String }
+                    ?: ConcentrationUnit.UM
+                val finalUnit = ConcentrationUnit.entries.firstOrNull { it.name == flat[i + 7] as String }
+                    ?: ConcentrationUnit.UM
+                add(
+                    EditableComponent(
+                        id = flat[i] as Long,
+                        name = flat[i + 1] as String,
+                        isFixed = flat[i + 2] as Boolean,
+                        fixedUlText = flat[i + 3] as String,
+                        stockText = flat[i + 4] as String,
+                        stockUnit = stockUnit,
+                        finalText = flat[i + 6] as String,
+                        finalUnit = finalUnit,
+                        dilutable = flat[i + 8] as Boolean,
+                        addedPerWell = flat[i + 9] as Boolean
+                    )
+                )
+                i += 10
+            }
+        }
+    }
+)
+
 @Composable
 fun TemplateEditorDialog(
     initialTemplate: MixTemplate?,
     onDismiss: () -> Unit,
     onSave: (MixTemplate) -> Unit
 ) {
-    var name by remember { mutableStateOf(initialTemplate?.name ?: "Custom PCR Mix") }
-    var rxnVolumeText by remember {
+    var name by rememberSaveable { mutableStateOf(initialTemplate?.name ?: "Custom PCR Mix") }
+    var rxnVolumeText by rememberSaveable {
         mutableStateOf(initialTemplate?.reactionVolumeUl?.toString() ?: "25")
     }
-    var nextId by remember { mutableStateOf(100L) }
-    val components = remember {
+    var nextId by rememberSaveable { mutableStateOf(100L) }
+    val components = rememberSaveable(saver = EditableComponentsSaver) {
         mutableStateListOf<EditableComponent>().apply {
             val source = initialTemplate?.components ?: listOf(
                 MixComponent(
@@ -126,7 +173,7 @@ fun TemplateEditorDialog(
             }
         }
     }
-    var validationError by remember { mutableStateOf<String?>(null) }
+    var validationError by rememberSaveable { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -223,7 +270,7 @@ fun TemplateEditorDialog(
                     for ((i, c) in components.withIndex()) {
                         val compName = c.name.trim().ifEmpty { "Reagent ${i + 1}" }
                         val spec: VolumeSpec = if (c.isFixed) {
-                            val v = NumberParser.parsePositiveDouble(c.fixedUlText, "$compName volume")
+                            val v = NumberParser.parseNonNegativeDouble(c.fixedUlText, "$compName volume")
                             if (v !is ParseResult.Success) {
                                 validationError = (v as ParseResult.Error).message
                                 return@Button

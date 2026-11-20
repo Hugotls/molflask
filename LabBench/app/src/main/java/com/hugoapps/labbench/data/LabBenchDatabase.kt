@@ -86,7 +86,9 @@ class LabBenchDatabase(context: Context) : SQLiteOpenHelper(
                 step_index INTEGER NOT NULL,
                 ends_at_epoch_ms INTEGER NOT NULL,
                 remaining_ms INTEGER NOT NULL,
-                pre_alert_fired INTEGER NOT NULL DEFAULT 0
+                pre_alert_fired INTEGER NOT NULL DEFAULT 0,
+                anchor_elapsed_ms INTEGER,
+                anchor_boot_count INTEGER
             )
             """.trimIndent()
         )
@@ -96,7 +98,10 @@ class LabBenchDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Version 1 initial schema; future migrations go here cleanly.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE active_timers ADD COLUMN anchor_elapsed_ms INTEGER")
+            db.execSQL("ALTER TABLE active_timers ADD COLUMN anchor_boot_count INTEGER")
+        }
     }
 
     private fun seedBuiltInMixTemplates(db: SQLiteDatabase) {
@@ -131,7 +136,7 @@ class LabBenchDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val DB_NAME = "labbench.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         fun insertTemplateInternal(
             db: SQLiteDatabase,

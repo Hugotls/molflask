@@ -93,7 +93,99 @@ data class Transition(
     val effects: List<TimerEffect>
 )
 
+/**
+ * Monotonic clock anchor persisted alongside a running timer so wall-clock jumps
+ * (NTP sync, manual clock edit, timezone change) do not prematurely expire or delay
+ * an in-flight countdown during the same device boot session.
+ *
+ * After a reboot ([bootCount] changes) or when unavailable, reconciliation safely
+ * falls back to wall-clock epoch time ([RunState.Running.endsAtEpochMs]).
+ */
+data class MonotonicAnchor(
+    val endsAtElapsedMs: Long,
+    val bootCount: Int
+)
+
+data class ClockReconciliation(
+    val state: RunState,
+    val adjustedForClockJump: Boolean,
+    val refreshedAnchor: MonotonicAnchor?
+)
+
 object TimerEngine {
+
+    const val DEFAULT_CLOCK_DRIFT_THRESHOLD_MS = 2_000L
+
+    /**
+     * Reconciles a persisted [state] against a monotonic [anchor] within the same boot session.
+     *
+     * - Non-running states are returned unchanged with a null anchor.
+     * - Within the same boot session (`anchor.bootCount == currentBootCount`), if wall-clock
+     *   remaining time diverges from monotonic remaining time by at least [driftThresholdMs],
+     *   `endsAtEpochMs` is shifted to `nowEpochMs + (anchor.endsAtElapsedMs - nowElapsedMs)`.
+     * - Across a reboot (`anchor.bootCount != currentBootCount`) or when no prior anchor exists,
+     *   wall-clock `endsAtEpochMs` is preserved (protecting reboot recovery per T-6) and a fresh
+     *   [MonotonicAnchor] is computed for the current boot when [currentBootCount] is available.
+     */
+    fun reconcileWallClock(
+        state: RunState,
+        anchor: MonotonicAnchor?,
+        nowEpochMs: Long,
+        nowElapsedMs: Long,
+        currentBootCount: Int?,
+        driftThresholdMs: Long = DEFAULT_CLOCK_DRIFT_THRESHOLD_MS
+    ): ClockReconciliation {
+        if (state !is RunState.Running) {
+            return ClockReconciliation(
+                state = state,
+                adjustedForClockJump = false,
+                refreshedAnchor = null
+            )
+        }
+
+        if (anchor != null && currentBootCount != null && anchor.bootCount == currentBootCount) {
+            val monotonicRemainingMs = anchor.endsAtElapsedMs - nowElapsedMs
+            val wallRemainingMs = state.endsAtEpochMs - nowEpochMs
+            val driftMs = kotlin.math.abs(monotonicRemainingMs - wallRemainingMs)
+            return if (driftMs >= driftThresholdMs) {
+                ClockReconciliation(
+                    state = state.copy(endsAtEpochMs = nowEpochMs + monotonicRemainingMs),
+                    adjustedForClockJump = true,
+                    refreshedAnchor = anchor
+                )
+            } else {
+                ClockReconciliation(
+                    state = state,
+                    adjustedForClockJump = false,
+                    refreshedAnchor = anchor
+                )
+            }
+        }
+
+        val freshAnchor = computeAnchor(state, nowEpochMs, nowElapsedMs, currentBootCount)
+        return ClockReconciliation(
+            state = state,
+            adjustedForClockJump = false,
+            refreshedAnchor = freshAnchor
+        )
+    }
+
+    /**
+     * Computes a [MonotonicAnchor] for a [RunState.Running] timer at ([nowEpochMs], [nowElapsedMs]).
+     */
+    fun computeAnchor(
+        state: RunState,
+        nowEpochMs: Long,
+        nowElapsedMs: Long,
+        currentBootCount: Int?
+    ): MonotonicAnchor? {
+        if (state !is RunState.Running || currentBootCount == null) return null
+        val remainingMs = state.endsAtEpochMs - nowEpochMs
+        return MonotonicAnchor(
+            endsAtElapsedMs = nowElapsedMs + remainingMs,
+            bootCount = currentBootCount
+        )
+    }
 
     /**
      * Starts a [sequence] at [nowEpochMs] from step 0.

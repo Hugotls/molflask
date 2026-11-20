@@ -30,8 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -48,16 +50,21 @@ fun QuickTimerDialog(
     onDismiss: () -> Unit,
     onStart: (label: String, durationMs: Long) -> Unit
 ) {
-    var label by remember { mutableStateOf("") }
-    var minutesText by remember { mutableStateOf("5") }
-    var secondsText by remember { mutableStateOf("0") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var label by rememberSaveable { mutableStateOf("") }
+    var minutesText by rememberSaveable { mutableStateOf("5") }
+    var secondsText by rememberSaveable { mutableStateOf("0") }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Quick Timer") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 error?.let { ErrorBanner(message = it) }
 
                 OutlinedTextField(
@@ -135,16 +142,47 @@ private data class EditableStep(
     val preAlertMinText: String
 )
 
+private val EditableStepsSaver = listSaver<SnapshotStateList<EditableStep>, Any>(
+    save = { list ->
+        buildList {
+            list.forEach { s ->
+                add(s.id)
+                add(s.label)
+                add(s.minutesText)
+                add(s.secondsText)
+                add(s.preAlertMinText)
+            }
+        }
+    },
+    restore = { flat ->
+        mutableStateListOf<EditableStep>().apply {
+            var i = 0
+            while (i + 4 < flat.size) {
+                add(
+                    EditableStep(
+                        id = flat[i] as Long,
+                        label = flat[i + 1] as String,
+                        minutesText = flat[i + 2] as String,
+                        secondsText = flat[i + 3] as String,
+                        preAlertMinText = flat[i + 4] as String
+                    )
+                )
+                i += 5
+            }
+        }
+    }
+)
+
 @Composable
 fun SequenceEditorDialog(
     initial: TimerSequence?,
     onDismiss: () -> Unit,
     onSave: (id: Long?, name: String, autoAdvance: Boolean, steps: List<TimerStep>) -> Unit
 ) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var autoAdvance by remember { mutableStateOf(initial?.autoAdvance ?: false) }
-    var nextId by remember { mutableStateOf(100L) }
-    val steps = remember {
+    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var autoAdvance by rememberSaveable { mutableStateOf(initial?.autoAdvance ?: false) }
+    var nextId by rememberSaveable { mutableStateOf(100L) }
+    val steps = rememberSaveable(saver = EditableStepsSaver) {
         mutableStateListOf<EditableStep>().apply {
             val source = initial?.steps ?: listOf(
                 TimerStep("Step 1", 5 * 60_000L)
@@ -158,7 +196,7 @@ fun SequenceEditorDialog(
             }
         }
     }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

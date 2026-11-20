@@ -22,6 +22,10 @@ object PipettingFloorAdvisor {
         availableWaterTotalUl: Double,
         pipettingFloorUl: Double = 0.5
     ): FloorWarning? {
+        if (perReactionUl <= EPS) {
+            return null
+        }
+
         if (component.addedPerWell) {
             if (perReactionUl + EPS < pipettingFloorUl) {
                 return FloorWarning(

@@ -106,4 +106,52 @@ class SolutionSolverTest {
         assertTrue(result is SolutionResult.Error)
         assertFalse((result as SolutionResult.Error).message.isEmpty())
     }
+
+    @Test
+    fun `purity 100 percent is valid`() {
+        val result = SolutionSolver.solve(
+            SolutionInput(
+                concentration = Concentration(1.0, ConcentrationUnit.M),
+                volume = Volume(500.0, VolumeUnit.ML),
+                molecularWeightGPerMol = 58.44,
+                purityPercent = 100.0
+            )
+        )
+        assertTrue(result is SolutionResult.Success)
+        val success = result as SolutionResult.Success
+        assertEquals(100.0, success.purityPercent, 1e-9)
+        assertEquals(29.22, success.mass.inUnit(MassUnit.G), 1e-6)
+    }
+
+    @Test
+    fun `purity above 100 percent is rejected`() {
+        for (invalidPurity in listOf(100.1, 105.0, Double.POSITIVE_INFINITY)) {
+            val result = SolutionSolver.solve(
+                SolutionInput(
+                    concentration = Concentration(1.0, ConcentrationUnit.M),
+                    volume = Volume(500.0, VolumeUnit.ML),
+                    molecularWeightGPerMol = 58.44,
+                    purityPercent = invalidPurity
+                )
+            )
+            assertTrue("Expected error for purity=$invalidPurity", result is SolutionResult.Error)
+            assertTrue((result as SolutionResult.Error).message.contains("100%"))
+        }
+    }
+
+    @Test
+    fun `purity at or below 0 percent is rejected`() {
+        for (invalidPurity in listOf(0.0, -5.0, Double.NaN)) {
+            val result = SolutionSolver.solve(
+                SolutionInput(
+                    concentration = Concentration(1.0, ConcentrationUnit.M),
+                    volume = Volume(500.0, VolumeUnit.ML),
+                    molecularWeightGPerMol = 58.44,
+                    purityPercent = invalidPurity
+                )
+            )
+            assertTrue("Expected error for purity=$invalidPurity", result is SolutionResult.Error)
+            assertFalse((result as SolutionResult.Error).message.isEmpty())
+        }
+    }
 }

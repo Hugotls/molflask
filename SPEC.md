@@ -26,29 +26,29 @@ No accounts, no network, no backend, no ads, no billing, no sequence tools, no l
 
 | Concern | Decision |
 | --- | --- |
-| Language / UI | Kotlin, Jetpack Compose, Material 3, single Activity, Navigation Compose |
-| State | `ViewModel` + `StateFlow`, unidirectional data flow |
-| Persistence | Room (SQLite) |
+| Language / UI | Kotlin 2.2.10, Jetpack Compose, Material 3, single Activity, enum-state Compose navigation (`LabTab` + Settings overlay), API 37 edge-to-edge + display cutout + predictive back |
+| State | `ViewModel` + `StateFlow`, unidirectional data flow, `rememberSaveable` across rotation |
+| Persistence | `SQLiteOpenHelper` (`LabBenchDatabase`, DB v2) + `SharedPreferences` (`SettingsRepository`) |
 | DI | Manual (`AppContainer` class) — no Hilt in MVP |
-| minSdk / targetSdk | minSdk **26**; targetSdk = the level Google Play currently requires (check Play Console before release) |
-| Modules | `:domain` — **pure Kotlin/JVM module, zero Android imports**, all math + timer state machine. `:app` — Android, UI, Room, alarms. |
-| Tests | `:domain` → JUnit + `kotlin.test` (fast, runs on the JVM). `:app` → a few Compose UI smoke tests only. |
+| minSdk / targetSdk | minSdk **26**; `compileSdk` / `targetSdk` **37** (AGP `9.5.1`, Gradle `9.6.0`, JDK `25` daemon) |
+| Modules | `:domain` — **pure Kotlin/JVM module, zero Android imports**, all math + timer state machine. `:app` — Android, UI, SQLite, SharedPreferences, alarms. |
+| Tests | `:domain` → JUnit (48 unit tests including all golden tests, fast JVM execution). |
 | Number type | `Double` internally; never round intermediate values; round **only for display** (§3.4). |
 
 Making `:domain` a plain JVM module *enforces* that business logic can't touch UI or Android APIs, and its tests run in seconds.
 
 ```
-android-lab-app/
+android-lab-app/LabBench/
 ├── domain/src/main/kotlin/.../domain/
 │   ├── units/        Quantity types, unit conversion, input parsing
 │   ├── solutions/    SolutionSolver, DilutionSolver
 │   ├── mastermix/    MasterMixCalculator, PipettingFloorAdvisor
-│   └── timers/       TimerEngine (pure state machine, injected Clock)
-├── domain/src/test/kotlin/...      golden tests (§6)
-└── app/src/main/kotlin/.../
-    ├── ui/           solutions/, mastermix/, timers/, settings/
-    ├── data/         Room DB, DAOs, entities, repositories
-    └── alarms/       AlarmScheduler, receivers, notifications
+│   └── timers/       TimerEngine (pure state machine + monotonic clock reconciliation)
+├── domain/src/test/kotlin/...      48 unit tests (golden tests §6 + edge-case suites)
+└── app/src/main/java/.../
+    ├── ui/           solutions/, mastermix/, timers/, settings/, theme/, components/
+    ├── data/         SQLiteOpenHelper DB (v2), SharedPreferences settings, repositories
+    └── alarms/       AlarmScheduler, TimerCoordinator, receivers, notifications
 ```
 
 ---
@@ -76,9 +76,10 @@ Equation (P = purity as a fraction, default 1.0):
 
 $$ m_{\text{weigh}} = \frac{C \cdot V \cdot MW}{P} $$
 
-- Four fields: **mass m, concentration C, volume V, MW**. Plus optional **purity %** (default 100, range (0, 100]).
+- Four fields: **mass m, concentration C, volume V, MW**. Plus optional **purity %** (default 100, range `(0, 100]`).
 - The user fills **any three**; the empty field is solved. If all four are filled → show "Clear one field to solve it".
 - If C is entered as a mass concentration, MW isn't needed for m (m = C_mass·V / P). The MW field is then ignored and shown as such.
+- Preparation instruction uses accurate Q.S. wording (*"Dissolve m and bring to final volume V (q.s.)."*), never *"add V of solvent"*.
 - Hydrates: v1.0 just tells the user in a hint to *enter the MW of the form on the bottle* (e.g. CaCl₂·2H₂O = 147.01). An automatic hydrate helper is in the backlog.
 
 ### 3.3 Solver B — "Dilute a stock" ($C_1V_1 = C_2V_2$)
@@ -90,7 +91,7 @@ $$ m_{\text{weigh}} = \frac{C \cdot V \cdot MW}{P} $$
   - `C2 > C1` → "Final concentration is higher than the stock — that's not a dilution."
   - `V1 > V2` → "Stock volume is larger than the final volume."
   - Any value ≤ 0.
-- Warning (show the result anyway): V1 below the pipetting floor (§4.4) → suggest an intermediate dilution.
+- Warning (show the result anyway): V1 below the pipetting floor (§4.4) → suggest an intermediate `1:f` dilution only when `V1 × f ≥ floor` **and** `V1 × f ≤ V2` (keeping remaining diluent `≥ 0`); otherwise warn that `V2` is too small and recommend preparing a larger final volume.
 
 ### 3.4 Display rules
 
@@ -129,8 +130,8 @@ Water is **implicit**: it's always calculated, never entered.
 
 For each component, per-reaction volume:
 
-- `Fixed` → `v = perReactionUl`
-- `FromConcentration` → `v = final × V_rxn / stock` (after normalising units). Error if `final > stock`.
+- `Fixed` → `v = perReactionUl` (`>= 0`; allows `0 µL` optional/no-template control components with no pipetting-floor warning)
+- `FromConcentration` → `v = final × V_rxn / stock` (after normalising units). Error if `final > stock` or either concentration `≤ 0`.
 
 Then:
 
@@ -148,21 +149,21 @@ $$ N_{\text{eff}} = \begin{cases} N\,(1 + p/100) & \text{percent overage} \\ N +
 | Component | Per rxn (µL) | Master mix total (µL) | Flag |
 | --- | --- | --- | --- |
 
-Plus the footer: *"Dispense X µL of mix per well, then add Y µL template."*
+Plus the footer: *"Dispense X µL of mix per well, then add Y µL template."* and a subtle table note (*"Values rounded for display; totals use full precision."*).
 
 ### 4.4 Pipetting-floor advisor
 
 - **Pipetting floor** setting: default **0.5 µL**, range 0.1–5 µL.
-- **W1** — a master-mix component's **total** volume is < floor → ⚠️ flag the row.
-- **W2** — a per-well component's volume is < floor → ⚠️ flag it.
+- **W1** — a master-mix component's **total** volume is `> 0` and `< floor` → ⚠️ flag the row.
+- **W2** — a per-well component's volume is `> 0` and `< floor` → ⚠️ flag it.
 - For every W1 row, offer suggestions:
   - **S1 (always):** "Prepare mix for at least ⌈floor / v⌉ reactions." (Based on per-reaction volume v.)
-  - **S2 (only if `dilutable`):** pick the smallest factor f ∈ {2, 5, 10, 20, 50, 100} such that `v_total × f ≥ floor` and water stays ≥ 0 → "Pre-dilute 1:f (e.g. 1 µL stock + (f−1) µL water) and add `v_total × f` µL; water is reduced by `v_total × (f − 1)` µL."
+  - **S2 (only if `dilutable`):** pick the smallest factor f ∈ {2, 5, 10, 20, 50, 100} such that `v_total × f ≥ floor` and remaining shared water headroom stays ≥ 0 across all components → "Pre-dilute 1:f (e.g. 1 µL stock + (f−1) µL water) and add `v_total × f` µL; water is reduced by `v_total × (f − 1)` µL." If remaining water is insufficient, suppress S2 and fall back to S1.
 - **E1** — negative water → error: "Components exceed the reaction volume by Z µL."
 
 ### 4.5 Templates
 
-- Saved locally in Room. CRUD: create, duplicate, rename, delete, edit components.
+- Saved locally in SQLite (`LabBenchDatabase`). CRUD: create, duplicate, rename, delete, edit components.
 - Ships with **2 built-in, editable presets** labelled *"Example — check your kit's manual"*:
   - **PCR 25 µL (Taq-style)** — exactly the composition used in golden test MM-1 (§6).
   - **PCR 50 µL** — the same composition scaled ×2.
@@ -206,8 +207,9 @@ sealed interface RunState {
 | Fallback if the permission is denied: `setAndAllowWhileIdle()` + a persistent red banner "Timers may be late by several minutes — tap to fix" | Never fail silently. |
 | **No foreground service in the MVP** | Android 14+ requires a typed FGS. `shortService` dies after about 3 min, and `specialUse` needs a Play review justification. Alarms + chronometer notifications are enough. |
 | Runtime **`POST_NOTIFICATIONS`** prompt (Android 13+) on the first timer start | Without it the user gets no alerts. |
-| Persist running timers in Room. Reschedule all alarms on app start, `BOOT_COMPLETED`, and `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` | Alarms are wiped on reboot, and the process can be killed at any time. |
-| Store `endsAt` as wall-clock epoch ms | `setAlarmClock` uses RTC. Known edge case: manually changing the phone clock shifts timers (acceptable for the MVP). |
+| Persist running timers in SQLite (`LabBenchDatabase` v2). Reschedule all alarms on app start, `MainActivity.onResume()`, `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET`, `TIMEZONE_CHANGED`, and `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` | Alarms are wiped on reboot or silent Android 14+ exact-alarm revocation, ongoing notifications can be swiped away on Android 14+, and the process can be killed at any time. |
+| Store `endsAt` as wall-clock epoch ms **plus** a monotonic `(endsAtElapsedMs, bootCount)` anchor | `setAlarmClock` uses RTC. Within the same boot session (`Settings.Global.BOOT_COUNT` unchanged), wall-clock jumps (`TIME_SET` / NTP) shift `endsAt` monotonically and guard against premature stale alarms; after a reboot (`bootCount` changes), recovery falls back cleanly to wall-clock `endsAt`. |
+| Alert channel uses `AudioAttributes.USAGE_ALARM` + distinct vibration; ongoing countdown channel is silent (`IMPORTANCE_LOW`) | Ensures bench alerts cut through equipment noise while keeping the running countdown completely silent. |
 
 ---
 

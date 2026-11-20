@@ -1,6 +1,7 @@
 package com.hugoapps.labbench
 
 import android.content.Context
+import android.provider.Settings
 import com.hugoapps.labbench.alarms.AlarmScheduler
 import com.hugoapps.labbench.alarms.TimerCoordinator
 import com.hugoapps.labbench.alarms.TimerNotificationManager
@@ -21,6 +22,11 @@ class AppContainer(context: Context) {
     val timerCoordinator = TimerCoordinator(
         repository = timerRepository,
         alarmScheduler = alarmScheduler,
-        notificationManager = notificationManager
+        notificationManager = notificationManager,
+        bootCountProvider = {
+            runCatching {
+                Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT)
+            }.getOrNull()
+        }
     )
 }

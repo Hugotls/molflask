@@ -1,12 +1,26 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
+# LabBench R8 keep rules.
+# AGP combines all keep rule files in src/main/keepRules for R8 release builds.
 #
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
-
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Notes from release audit:
+# - app/build.gradle.kts scopes R8 optimization to androidx.**, kotlin.**, and kotlinx.**,
+#   leaving com.hugoapps.labbench.** unobfuscated.
+# - Manifest components (LabBenchApplication, MainActivity, TimerAlarmReceiver,
+#   TimerRescheduleReceiver) are automatically kept by AAPT2 generated rules.
+# - LabBenchDatabase (SQLiteOpenHelper) is instantiated directly without reflection,
+#   and org.json is part of the Android framework.
+#
+# Defensive keep rules for enums persisted by .name (SQLite / SharedPreferences)
+# or saved via Compose rememberSaveable (Bundle Serializable), in case R8 packageScope
+# is ever expanded to full-app optimization:
+-keepclassmembers enum com.hugoapps.labbench.ui.LabTab {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.hugoapps.labbench.data.ThemeMode {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers enum com.hugoapps.labbench.domain.units.ConcentrationUnit {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}

@@ -1,7 +1,9 @@
 package com.hugoapps.labbench.alarms
 
+import android.os.SystemClock
 import com.hugoapps.labbench.data.ActiveTimerInstance
 import com.hugoapps.labbench.data.TimerRepository
+import com.hugoapps.labbench.domain.timers.MonotonicAnchor
 import com.hugoapps.labbench.domain.timers.RunState
 import com.hugoapps.labbench.domain.timers.TimerEffect
 import com.hugoapps.labbench.domain.timers.TimerEngine
@@ -16,7 +18,10 @@ import kotlinx.coroutines.flow.asStateFlow
 class TimerCoordinator(
     private val repository: TimerRepository,
     val alarmScheduler: AlarmScheduler,
-    val notificationManager: TimerNotificationManager
+    val notificationManager: TimerNotificationManager,
+    private val nowEpochMsProvider: () -> Long = { System.currentTimeMillis() },
+    private val nowElapsedMsProvider: () -> Long = { SystemClock.elapsedRealtime() },
+    private val bootCountProvider: () -> Int? = { null }
 ) {
     val sequences: StateFlow<List<TimerSequence>> = repository.sequences
     val activeTimers: StateFlow<List<ActiveTimerInstance>> = repository.activeTimers
@@ -33,13 +38,23 @@ class TimerCoordinator(
     }
 
     /**
+     * Called when the Activity resumes (e.g., returning from Android Settings after revoking or
+     * granting Alarms & reminders, or after swiping away an ongoing countdown notification on Android 14+).
+     * Refreshes permission state, reconciles exact/inexact alarms, and silently restores ongoing notifications.
+     */
+    @Synchronized
+    fun onAppResumed() {
+        restoreAllTimers()
+    }
+
+    /**
      * Starts a quick 1-step timer. Returns false if the 6-timer parallel cap is already reached.
      */
     @Synchronized
     fun startQuickTimer(label: String, durationMs: Long): Boolean {
         val cleanLabel = label.trim().ifEmpty { "Quick Timer" }
         val quickSeq = TimerSequence(
-            id = -System.currentTimeMillis(),
+            id = -nowEpochMsProvider(),
             name = cleanLabel,
             steps = listOf(TimerStep(label = cleanLabel, durationMs = durationMs)),
             autoAdvance = false
@@ -55,9 +70,17 @@ class TimerCoordinator(
         if (repository.loadActiveTimersSync().size >= MAX_PARALLEL_TIMERS) {
             return false
         }
-        val now = System.currentTimeMillis()
-        val transition = TimerEngine.start(sequence, now)
-        val instance = repository.insertActiveTimer(sequence, transition.state)
+        val nowEpoch = nowEpochMsProvider()
+        val nowElapsed = nowElapsedMsProvider()
+        val bootCount = bootCountProvider()
+        val transition = TimerEngine.start(sequence, nowEpoch)
+        val anchor = TimerEngine.computeAnchor(transition.state, nowEpoch, nowElapsed, bootCount)
+        val instance = repository.insertActiveTimer(
+            sequence = sequence,
+            state = transition.state,
+            anchorElapsedRealtimeMs = anchor?.endsAtElapsedMs,
+            anchorBootCount = anchor?.bootCount
+        )
         executeTransitionSideEffects(instance.instanceId, sequence, transition)
         return true
     }
@@ -89,42 +112,178 @@ class TimerCoordinator(
     }
 
     @Synchronized
-    fun onPreAlertFired(instanceId: Long) = dispatch(instanceId, TimerEvent.PreAlertDue)
+    fun onPreAlertFired(instanceId: Long) {
+        val current = repository.getActiveTimer(instanceId) ?: return
+        val nowEpoch = nowEpochMsProvider()
+        val nowElapsed = nowElapsedMsProvider()
+        val bootCount = bootCountProvider()
+        val rec = TimerEngine.reconcileWallClock(
+            state = current.state,
+            anchor = current.toMonotonicAnchor(),
+            nowEpochMs = nowEpoch,
+            nowElapsedMs = nowElapsed,
+            currentBootCount = bootCount
+        )
+        val running = rec.state as? RunState.Running
+        if (running != null) {
+            val step = current.sequence.steps.getOrNull(running.stepIndex)
+            val preAlertAt = step?.preAlertMs?.let { running.endsAtEpochMs - it }
+            if (preAlertAt != null && preAlertAt > nowEpoch + EARLY_ALARM_TOLERANCE_MS) {
+                reconcileRunningTimer(current, nowEpoch, nowElapsed, bootCount)
+                return
+            }
+        }
+        dispatchReconciled(current, rec.state, rec.refreshedAnchor, TimerEvent.PreAlertDue, nowEpoch, nowElapsed, bootCount)
+    }
 
     @Synchronized
-    fun onStepEndedFired(instanceId: Long) = dispatch(instanceId, TimerEvent.StepEnded)
+    fun onStepEndedFired(instanceId: Long) {
+        val current = repository.getActiveTimer(instanceId) ?: return
+        val nowEpoch = nowEpochMsProvider()
+        val nowElapsed = nowElapsedMsProvider()
+        val bootCount = bootCountProvider()
+        val rec = TimerEngine.reconcileWallClock(
+            state = current.state,
+            anchor = current.toMonotonicAnchor(),
+            nowEpochMs = nowEpoch,
+            nowElapsedMs = nowElapsed,
+            currentBootCount = bootCount
+        )
+        val running = rec.state as? RunState.Running
+        if (running != null && running.endsAtEpochMs > nowEpoch + EARLY_ALARM_TOLERANCE_MS) {
+            reconcileRunningTimer(current, nowEpoch, nowElapsed, bootCount)
+            return
+        }
+        dispatchReconciled(current, rec.state, rec.refreshedAnchor, TimerEvent.StepEnded, nowEpoch, nowElapsed, bootCount)
+    }
 
     /**
-     * Called on app startup, BOOT_COMPLETED, MY_PACKAGE_REPLACED, and exact-alarm permission changes.
-     * Reconciles any alarms missed while off/asleep and reschedules active timers cleanly.
+     * Called on app startup, app resume, BOOT_COMPLETED, MY_PACKAGE_REPLACED, TIME_SET,
+     * TIMEZONE_CHANGED, and exact-alarm permission changes.
+     * Reconciles wall-clock jumps, handles missed alarms, swaps exact/inexact alarms when
+     * permission state changes, and silently re-posts ongoing countdown notifications.
      */
     @Synchronized
     fun restoreAllTimers() {
         refreshPermissionStates()
-        val now = System.currentTimeMillis()
+        val nowEpoch = nowEpochMsProvider()
+        val nowElapsed = nowElapsedMsProvider()
+        val bootCount = bootCountProvider()
         val persisted = repository.loadActiveTimersSync()
         for (timer in persisted) {
-            val transition = TimerEngine.restore(timer.sequence, timer.state, now)
-            persistAndExecute(timer.instanceId, timer.sequence, transition)
+            if (timer.state is RunState.Running) {
+                reconcileRunningTimer(timer, nowEpoch, nowElapsed, bootCount)
+            }
         }
+    }
+
+    private fun reconcileRunningTimer(
+        timer: ActiveTimerInstance,
+        nowEpoch: Long,
+        nowElapsed: Long,
+        bootCount: Int?
+    ) {
+        val rec = TimerEngine.reconcileWallClock(
+            state = timer.state,
+            anchor = timer.toMonotonicAnchor(),
+            nowEpochMs = nowEpoch,
+            nowElapsedMs = nowElapsed,
+            currentBootCount = bootCount
+        )
+        val transition = TimerEngine.restore(timer.sequence, rec.state, nowEpoch)
+        val nextAnchor = resolveNextAnchor(
+            previousState = rec.state,
+            previousAnchor = rec.refreshedAnchor,
+            nextState = transition.state,
+            nowEpoch = nowEpoch,
+            nowElapsed = nowElapsed,
+            bootCount = bootCount
+        )
+        alarmScheduler.cancelAll(timer.instanceId)
+        persistAndExecute(timer.instanceId, timer.sequence, transition, nextAnchor)
     }
 
     private fun dispatch(instanceId: Long, event: TimerEvent) {
         val current = repository.getActiveTimer(instanceId) ?: return
-        val now = System.currentTimeMillis()
-        val transition = TimerEngine.reduce(current.sequence, current.state, event, now)
-        persistAndExecute(instanceId, current.sequence, transition)
+        val nowEpoch = nowEpochMsProvider()
+        val nowElapsed = nowElapsedMsProvider()
+        val bootCount = bootCountProvider()
+        val rec = TimerEngine.reconcileWallClock(
+            state = current.state,
+            anchor = current.toMonotonicAnchor(),
+            nowEpochMs = nowEpoch,
+            nowElapsedMs = nowElapsed,
+            currentBootCount = bootCount
+        )
+        dispatchReconciled(current, rec.state, rec.refreshedAnchor, event, nowEpoch, nowElapsed, bootCount)
+    }
+
+    private fun dispatchReconciled(
+        current: ActiveTimerInstance,
+        reconciledState: RunState,
+        reconciledAnchor: MonotonicAnchor?,
+        event: TimerEvent,
+        nowEpoch: Long,
+        nowElapsed: Long,
+        bootCount: Int?
+    ) {
+        val transition = TimerEngine.reduce(current.sequence, reconciledState, event, nowEpoch)
+        val nextAnchor = if (event is TimerEvent.AddTime) {
+            TimerEngine.computeAnchor(transition.state, nowEpoch, nowElapsed, bootCount)
+        } else {
+            resolveNextAnchor(
+                previousState = reconciledState,
+                previousAnchor = reconciledAnchor,
+                nextState = transition.state,
+                nowEpoch = nowEpoch,
+                nowElapsed = nowElapsed,
+                bootCount = bootCount
+            )
+        }
+        persistAndExecute(current.instanceId, current.sequence, transition, nextAnchor)
+    }
+
+    private fun resolveNextAnchor(
+        previousState: RunState,
+        previousAnchor: MonotonicAnchor?,
+        nextState: RunState,
+        nowEpoch: Long,
+        nowElapsed: Long,
+        bootCount: Int?
+    ): MonotonicAnchor? {
+        if (nextState !is RunState.Running) return null
+        if (previousState is RunState.Running &&
+            previousState.stepIndex == nextState.stepIndex &&
+            previousState.endsAtEpochMs == nextState.endsAtEpochMs &&
+            previousAnchor != null
+        ) {
+            return previousAnchor
+        }
+        return TimerEngine.computeAnchor(nextState, nowEpoch, nowElapsed, bootCount)
+    }
+
+    private fun ActiveTimerInstance.toMonotonicAnchor(): MonotonicAnchor? {
+        val elapsed = anchorElapsedRealtimeMs ?: return null
+        val boot = anchorBootCount ?: return null
+        return MonotonicAnchor(endsAtElapsedMs = elapsed, bootCount = boot)
     }
 
     private fun persistAndExecute(
         instanceId: Long,
         sequence: TimerSequence,
-        transition: Transition
+        transition: Transition,
+        anchor: MonotonicAnchor?
     ) {
         if (transition.state == RunState.Finished) {
             repository.deleteActiveTimer(instanceId)
         } else {
-            repository.updateActiveTimer(instanceId, sequence, transition.state)
+            repository.updateActiveTimer(
+                instanceId = instanceId,
+                sequence = sequence,
+                state = transition.state,
+                anchorElapsedRealtimeMs = anchor?.endsAtElapsedMs,
+                anchorBootCount = anchor?.bootCount
+            )
         }
         executeTransitionSideEffects(instanceId, sequence, transition)
     }
@@ -169,5 +328,6 @@ class TimerCoordinator(
 
     companion object {
         const val MAX_PARALLEL_TIMERS = 6
+        private const val EARLY_ALARM_TOLERANCE_MS = 2_000L
     }
 }

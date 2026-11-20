@@ -96,4 +96,74 @@ class DilutionSolverTest {
         assertEquals("250 µL", success.v1.format())
         assertEquals("750 µL", success.diluentVolume.format())
     }
+
+    @Test
+    fun `tiny V2 where no 1_f pre-dilution fits suppresses impossible factor while keeping floor warning`() {
+        val result = DilutionSolver.solve(
+            DilutionInput(
+                c1 = Concentration(10.0, ConcentrationUnit.UM),
+                c2 = Concentration(8.0, ConcentrationUnit.UM),
+                v2 = Volume(0.5, VolumeUnit.UL),
+                pipettingFloorUl = 0.5,
+                targetV1Unit = VolumeUnit.UL
+            )
+        )
+        assertTrue(result is DilutionResult.Success)
+        val success = result as DilutionResult.Success
+        assertEquals(0.4, success.v1.toMicroliters(), 1e-9)
+        assertEquals(0.1, success.diluentVolume.toMicroliters(), 1e-9)
+
+        assertNotNull(success.warning)
+        val warning = success.warning!!
+        assertEquals(0.4, warning.stockVolumeUl, 1e-9)
+        assertNull(warning.suggestedPreDilutionFactor)
+        assertTrue(warning.message.contains("too small"))
+    }
+
+    @Test
+    fun `tight V2 where a candidate 1_f factor fits suggests that factor with non-negative diluent`() {
+        // V1 = 0.3 uL < 0.5 uL floor, V2 = 0.8 uL -> f=2 gives 0.6 uL (<= 0.8 uL, remaining diluent 0.2 uL)
+        val result = DilutionSolver.solve(
+            DilutionInput(
+                c1 = Concentration(10.0, ConcentrationUnit.UM),
+                c2 = Concentration(3.75, ConcentrationUnit.UM),
+                v2 = Volume(0.8, VolumeUnit.UL),
+                pipettingFloorUl = 0.5,
+                targetV1Unit = VolumeUnit.UL
+            )
+        )
+        assertTrue(result is DilutionResult.Success)
+        val success = result as DilutionResult.Success
+        assertEquals(0.3, success.v1.toMicroliters(), 1e-9)
+
+        assertNotNull(success.warning)
+        val warning = success.warning!!
+        assertEquals(2, warning.suggestedPreDilutionFactor)
+        assertTrue(success.v1.toMicroliters() * warning.suggestedPreDilutionFactor!! <= success.v2.toMicroliters() + 1e-9)
+        assertTrue(warning.message.contains("1:2"))
+    }
+
+    @Test
+    fun `tight V2 where next table factor exceeds V2 falls back to valid integer minFactor`() {
+        // V1 = 0.2 uL < 0.5 uL floor, V2 = 0.7 uL -> f=2 gives 0.4 (<0.5), table f=5 gives 1.0 (>0.7),
+        // fallback minFactor f=3 gives 0.6 uL (>=0.5 and <=0.7, remaining diluent 0.1 uL).
+        val result = DilutionSolver.solve(
+            DilutionInput(
+                c1 = Concentration(7.0, ConcentrationUnit.UM),
+                c2 = Concentration(2.0, ConcentrationUnit.UM),
+                v2 = Volume(0.7, VolumeUnit.UL),
+                pipettingFloorUl = 0.5,
+                targetV1Unit = VolumeUnit.UL
+            )
+        )
+        assertTrue(result is DilutionResult.Success)
+        val success = result as DilutionResult.Success
+        assertEquals(0.2, success.v1.toMicroliters(), 1e-9)
+
+        assertNotNull(success.warning)
+        val warning = success.warning!!
+        assertEquals(3, warning.suggestedPreDilutionFactor)
+        assertTrue(success.v1.toMicroliters() * warning.suggestedPreDilutionFactor!! <= success.v2.toMicroliters() + 1e-9)
+        assertTrue(warning.message.contains("1:3"))
+    }
 }

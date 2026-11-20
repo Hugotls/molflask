@@ -1,6 +1,8 @@
 package com.hugoapps.labbench.domain.timers
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -198,5 +200,153 @@ class TimerEngineTest {
                 )
             )
         )
+    }
+
+    @Test
+    fun `reconcileWallClock shifts endsAt forward when wall clock jumps forward within same boot`() {
+        // Started at t0 with 10 min duration (endsAt = t0 + 600s), elapsed0 = 100s -> anchor endsAtElapsed = 700s
+        val running = RunState.Running(stepIndex = 0, endsAtEpochMs = t0 + 600_000L)
+        val anchor = MonotonicAnchor(endsAtElapsedMs = 700_000L, bootCount = 12)
+
+        // 2 real minutes pass (elapsed = 220s, 8 min left), but wall clock jumps forward +1 hour
+        val jumpedNowEpoch = t0 + 120_000L + 3_600_000L
+        val rec = TimerEngine.reconcileWallClock(
+            state = running,
+            anchor = anchor,
+            nowEpochMs = jumpedNowEpoch,
+            nowElapsedMs = 220_000L,
+            currentBootCount = 12
+        )
+
+        assertTrue(rec.adjustedForClockJump)
+        val adjusted = rec.state as RunState.Running
+        assertEquals(jumpedNowEpoch + 480_000L, adjusted.endsAtEpochMs)
+        assertEquals(anchor, rec.refreshedAnchor)
+
+        // Restoring with adjusted state does not falsely trigger missed alarm
+        val seq = twoStepSequence(autoAdvance = false)
+        val restored = TimerEngine.restore(seq, adjusted, nowEpochMs = jumpedNowEpoch)
+        assertTrue(restored.state is RunState.Running)
+        assertTrue(restored.effects.none { it is TimerEffect.Notify })
+    }
+
+    @Test
+    fun `reconcileWallClock shifts endsAt backward when wall clock jumps backward within same boot`() {
+        val running = RunState.Running(stepIndex = 0, endsAtEpochMs = t0 + 600_000L)
+        val anchor = MonotonicAnchor(endsAtElapsedMs = 700_000L, bootCount = 12)
+
+        // 2 real minutes pass (8 min left), wall clock jumps backward -1 hour
+        val jumpedNowEpoch = t0 + 120_000L - 3_600_000L
+        val rec = TimerEngine.reconcileWallClock(
+            state = running,
+            anchor = anchor,
+            nowEpochMs = jumpedNowEpoch,
+            nowElapsedMs = 220_000L,
+            currentBootCount = 12
+        )
+
+        assertTrue(rec.adjustedForClockJump)
+        val adjusted = rec.state as RunState.Running
+        assertEquals(jumpedNowEpoch + 480_000L, adjusted.endsAtEpochMs)
+    }
+
+    @Test
+    fun `reconcileWallClock ignores sub-threshold jitter within same boot`() {
+        val running = RunState.Running(stepIndex = 0, endsAtEpochMs = t0 + 600_000L)
+        val anchor = MonotonicAnchor(endsAtElapsedMs = 700_000L, bootCount = 12)
+
+        // 500 ms drift (< 2000 ms default threshold) should not adjust endsAt
+        val rec = TimerEngine.reconcileWallClock(
+            state = running,
+            anchor = anchor,
+            nowEpochMs = t0 + 120_500L,
+            nowElapsedMs = 220_000L,
+            currentBootCount = 12
+        )
+
+        assertFalse(rec.adjustedForClockJump)
+        assertEquals(running, rec.state)
+    }
+
+    @Test
+    fun `reconcileWallClock detects real missed alarm even if wall clock jumped backward`() {
+        // 10 min timer; 12 real minutes elapsed (2 min overdue), but wall clock jumped backward -1 hour
+        val running = RunState.Running(stepIndex = 0, endsAtEpochMs = t0 + 600_000L)
+        val anchor = MonotonicAnchor(endsAtElapsedMs = 700_000L, bootCount = 12)
+        val jumpedNowEpoch = t0 + 720_000L - 3_600_000L
+
+        val rec = TimerEngine.reconcileWallClock(
+            state = running,
+            anchor = anchor,
+            nowEpochMs = jumpedNowEpoch,
+            nowElapsedMs = 820_000L,
+            currentBootCount = 12
+        )
+
+        assertTrue(rec.adjustedForClockJump)
+        val adjusted = rec.state as RunState.Running
+        assertEquals(jumpedNowEpoch - 120_000L, adjusted.endsAtEpochMs)
+
+        val seq = twoStepSequence(autoAdvance = false)
+        val restored = TimerEngine.restore(seq, adjusted, nowEpochMs = jumpedNowEpoch)
+        assertEquals(RunState.AwaitingUser(nextStepIndex = 1), restored.state)
+        assertEquals(
+            listOf(
+                TimerEffect.Notify(
+                    kind = NotificationKind.MISSED_ALARM,
+                    stepIndex = 0,
+                    stepLabel = "Denature",
+                    lateByMs = 120_000L
+                )
+            ),
+            restored.effects
+        )
+    }
+
+    @Test
+    fun `reconcileWallClock falls back to wall clock after reboot when boot count changes`() {
+        val running = RunState.Running(stepIndex = 0, endsAtEpochMs = t0 + 600_000L)
+        val oldBootAnchor = MonotonicAnchor(endsAtElapsedMs = 700_000L, bootCount = 12)
+
+        // After reboot: bootCount incremented to 13 and elapsedRealtime reset to 15s; 2 min wall time elapsed
+        val nowEpoch = t0 + 120_000L
+        val rec = TimerEngine.reconcileWallClock(
+            state = running,
+            anchor = oldBootAnchor,
+            nowEpochMs = nowEpoch,
+            nowElapsedMs = 15_000L,
+            currentBootCount = 13
+        )
+
+        assertFalse(rec.adjustedForClockJump)
+        assertEquals(running, rec.state)
+        assertEquals(MonotonicAnchor(endsAtElapsedMs = 15_000L + 480_000L, bootCount = 13), rec.refreshedAnchor)
+    }
+
+    @Test
+    fun `reconcileWallClock handles legacy null anchor and non-running states cleanly`() {
+        val running = RunState.Running(stepIndex = 0, endsAtEpochMs = t0 + 60_000L)
+        val recLegacy = TimerEngine.reconcileWallClock(
+            state = running,
+            anchor = null,
+            nowEpochMs = t0 + 10_000L,
+            nowElapsedMs = 5_000L,
+            currentBootCount = 7
+        )
+        assertFalse(recLegacy.adjustedForClockJump)
+        assertEquals(running, recLegacy.state)
+        assertEquals(MonotonicAnchor(endsAtElapsedMs = 55_000L, bootCount = 7), recLegacy.refreshedAnchor)
+
+        val paused = RunState.Paused(stepIndex = 0, remainingMs = 40_000L)
+        val recPaused = TimerEngine.reconcileWallClock(
+            state = paused,
+            anchor = MonotonicAnchor(endsAtElapsedMs = 999_000L, bootCount = 7),
+            nowEpochMs = t0 + 10_000L,
+            nowElapsedMs = 5_000L,
+            currentBootCount = 7
+        )
+        assertFalse(recPaused.adjustedForClockJump)
+        assertEquals(paused, recPaused.state)
+        assertNull(recPaused.refreshedAnchor)
     }
 }

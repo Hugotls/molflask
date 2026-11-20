@@ -7,8 +7,9 @@ An offline, glove-friendly Android app for the three daily bench jobs: **making 
 | Doc | Purpose |
 | --- | --- |
 | [SPEC.md](SPEC.md) | Exactly what v1.0 does: formulas, data model, golden tests, alarm design |
-| [ROADMAP.md](ROADMAP.md) | 1–3 h milestones from empty repo to Play Store |
+| [ROADMAP.md](ROADMAP.md) | 1–3 h milestones from empty repo to Play Store + M15 real-device checklist |
 | [BACKLOG.md](BACKLOG.md) | Everything deliberately *not* in v1.0 |
+| [AGENTS.md](AGENTS.md) | Project layout, stack, Gradle/JDK 25 CLI commands, and coding rules |
 | [BRAINSTORM.md](BRAINSTORM.md) | Original idea dump (reference only) |
 
-**Stack:** Kotlin · Jetpack Compose · Material 3 · Room · pure-JVM `:domain` module with golden-dataset unit tests.
+**Stack:** Kotlin 2.2.10 · Jetpack Compose + Material 3 · `SQLiteOpenHelper` (DB v2) · `SharedPreferences` · manual DI (`AppContainer`) · enum-state Compose navigation · pure-JVM `:domain` module (48 unit tests).

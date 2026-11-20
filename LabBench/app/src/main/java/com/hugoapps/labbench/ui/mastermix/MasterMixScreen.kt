@@ -4,13 +4,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +61,7 @@ import com.hugoapps.labbench.ui.components.CopyButton
 import com.hugoapps.labbench.ui.components.ErrorBanner
 import com.hugoapps.labbench.ui.components.WarningBanner
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MasterMixScreen(
     viewModel: MasterMixViewModel,
@@ -62,13 +69,14 @@ fun MasterMixScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var templateMenuExpanded by remember { mutableStateOf(false) }
-    var editingExisting by remember { mutableStateOf(false) }
-    var creatingNew by remember { mutableStateOf(false) }
-    var confirmDeleteTemplate by remember { mutableStateOf(false) }
+    var editingExisting by rememberSaveable { mutableStateOf(false) }
+    var creatingNew by rememberSaveable { mutableStateOf(false) }
+    var confirmDeleteTemplate by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -79,7 +87,7 @@ fun MasterMixScreen(
                 onClick = { templateMenuExpanded = true },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .heightIn(min = 52.dp)
             ) {
                 val title = state.selectedTemplate?.template?.name ?: "Select Template"
                 val rxnVol = state.selectedTemplate?.template?.reactionVolumeUl?.let {
@@ -87,7 +95,9 @@ fun MasterMixScreen(
                 } ?: ""
                 Text(
                     text = "$title$rxnVol  ▾",
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             DropdownMenu(
@@ -114,7 +124,7 @@ fun MasterMixScreen(
             )
         }
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
@@ -136,7 +146,7 @@ fun MasterMixScreen(
                 onClick = { viewModel.incrementReactions(-1) },
                 enabled = state.reactions > 1,
                 modifier = Modifier
-                    .size(56.dp)
+                    .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
                     .semantics { contentDescription = "Decrease reactions" }
             ) {
                 Text("−", style = MaterialTheme.typography.titleLarge)
@@ -154,7 +164,7 @@ fun MasterMixScreen(
             FilledTonalButton(
                 onClick = { viewModel.incrementReactions(1) },
                 modifier = Modifier
-                    .size(56.dp)
+                    .sizeIn(minWidth = 56.dp, minHeight = 56.dp)
                     .semantics { contentDescription = "Increase reactions" }
             ) {
                 Text("+", style = MaterialTheme.typography.titleLarge)
@@ -309,6 +319,12 @@ private fun MasterMixResultSection(result: MasterMixResult.Success) {
                 MixTableRow(row)
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             }
+            Text(
+                text = "Values rounded for display; totals use full precision.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
         }
     }
 

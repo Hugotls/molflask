@@ -13,7 +13,9 @@ import org.json.JSONObject
 data class ActiveTimerInstance(
     val instanceId: Long,
     val sequence: TimerSequence,
-    val state: RunState
+    val state: RunState,
+    val anchorElapsedRealtimeMs: Long? = null,
+    val anchorBootCount: Int? = null
 )
 
 class TimerRepository(private val database: LabBenchDatabase) {
@@ -73,18 +75,35 @@ class TimerRepository(private val database: LabBenchDatabase) {
         _sequences.value = querySequences()
     }
 
-    fun insertActiveTimer(sequence: TimerSequence, state: RunState): ActiveTimerInstance {
+    fun insertActiveTimer(
+        sequence: TimerSequence,
+        state: RunState,
+        anchorElapsedRealtimeMs: Long? = null,
+        anchorBootCount: Int? = null
+    ): ActiveTimerInstance {
         val db = database.writableDatabase
-        val cv = buildActiveTimerValues(sequence, state)
+        val cv = buildActiveTimerValues(sequence, state, anchorElapsedRealtimeMs, anchorBootCount)
         val instanceId = db.insert("active_timers", null, cv)
-        val instance = ActiveTimerInstance(instanceId, sequence, state)
+        val instance = ActiveTimerInstance(
+            instanceId = instanceId,
+            sequence = sequence,
+            state = state,
+            anchorElapsedRealtimeMs = anchorElapsedRealtimeMs,
+            anchorBootCount = anchorBootCount
+        )
         _activeTimers.value = loadActiveTimersSync()
         return instance
     }
 
-    fun updateActiveTimer(instanceId: Long, sequence: TimerSequence, state: RunState) {
+    fun updateActiveTimer(
+        instanceId: Long,
+        sequence: TimerSequence,
+        state: RunState,
+        anchorElapsedRealtimeMs: Long? = null,
+        anchorBootCount: Int? = null
+    ) {
         val db = database.writableDatabase
-        val cv = buildActiveTimerValues(sequence, state)
+        val cv = buildActiveTimerValues(sequence, state, anchorElapsedRealtimeMs, anchorBootCount)
         db.update("active_timers", cv, "instance_id = ?", arrayOf(instanceId.toString()))
         _activeTimers.value = loadActiveTimersSync()
     }
@@ -103,7 +122,8 @@ class TimerRepository(private val database: LabBenchDatabase) {
         db.rawQuery(
             """
             SELECT instance_id, sequence_id, sequence_name, auto_advance, steps_json,
-                   state_type, step_index, ends_at_epoch_ms, remaining_ms, pre_alert_fired
+                   state_type, step_index, ends_at_epoch_ms, remaining_ms, pre_alert_fired,
+                   anchor_elapsed_ms, anchor_boot_count
             FROM active_timers
             ORDER BY instance_id ASC
             """.trimIndent(),
@@ -121,6 +141,8 @@ class TimerRepository(private val database: LabBenchDatabase) {
                 val endsAt = c.getLong(7)
                 val remaining = c.getLong(8)
                 val preAlertFired = c.getInt(9) == 1
+                val anchorElapsedMs = if (c.isNull(10)) null else c.getLong(10)
+                val anchorBootCount = if (c.isNull(11)) null else c.getInt(11)
 
                 val state: RunState = when (stateType) {
                     STATE_RUNNING -> RunState.Running(stepIndex, endsAt, preAlertFired)
@@ -133,7 +155,9 @@ class TimerRepository(private val database: LabBenchDatabase) {
                         ActiveTimerInstance(
                             instanceId = instanceId,
                             sequence = TimerSequence(seqId, seqName, steps, autoAdvance),
-                            state = state
+                            state = state,
+                            anchorElapsedRealtimeMs = anchorElapsedMs,
+                            anchorBootCount = anchorBootCount
                         )
                     )
                 }
@@ -178,7 +202,12 @@ class TimerRepository(private val database: LabBenchDatabase) {
         return steps
     }
 
-    private fun buildActiveTimerValues(sequence: TimerSequence, state: RunState): ContentValues {
+    private fun buildActiveTimerValues(
+        sequence: TimerSequence,
+        state: RunState,
+        anchorElapsedRealtimeMs: Long?,
+        anchorBootCount: Int?
+    ): ContentValues {
         val stateType: String
         var stepIndex = 0
         var endsAt = 0L
@@ -217,6 +246,13 @@ class TimerRepository(private val database: LabBenchDatabase) {
             put("ends_at_epoch_ms", endsAt)
             put("remaining_ms", remaining)
             put("pre_alert_fired", if (preAlertFired) 1 else 0)
+            if (state is RunState.Running && anchorElapsedRealtimeMs != null && anchorBootCount != null) {
+                put("anchor_elapsed_ms", anchorElapsedRealtimeMs)
+                put("anchor_boot_count", anchorBootCount)
+            } else {
+                putNull("anchor_elapsed_ms")
+                putNull("anchor_boot_count")
+            }
         }
     }
 

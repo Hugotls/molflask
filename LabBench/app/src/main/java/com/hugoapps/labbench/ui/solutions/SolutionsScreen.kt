@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hugoapps.labbench.domain.solutions.DilutionField
@@ -69,7 +70,11 @@ fun SolutionsScreen(
                     onClick = { viewModel.setMode(mode) },
                     shape = SegmentedButtonDefaults.itemShape(index, SolutionsMode.entries.size)
                 ) {
-                    Text(mode.label)
+                    Text(
+                        text = mode.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -108,7 +113,8 @@ private fun PowderSolverSection(
         Text(
             text = "Fill any 3 fields to solve the 4th",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
         )
         TextButton(onClick = viewModel::clearPowder) {
             Text("Clear all")
@@ -232,6 +238,10 @@ private fun PowderResultCard(result: SolutionResult.Success) {
                 }
                 CopyButton(textToCopy = formatted, label = label)
             }
+            Text(
+                text = "Dissolve ${result.mass.format()} and bring to final volume ${result.volume.format()} (q.s.).",
+                style = MaterialTheme.typography.bodyMedium
+            )
             if (result.mwIgnored) {
                 Text(
                     text = "Note: Molecular weight is not required for mass/volume concentrations and was ignored.",
@@ -263,7 +273,8 @@ private fun DiluteSolverSection(
         Text(
             text = "C₁V₁ = C₂V₂ — fill any 3 fields",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
         )
         TextButton(onClick = viewModel::clearDilute) {
             Text("Clear all")
