@@ -2,16 +2,16 @@
 # AGP combines all keep rule files in src/main/keepRules for R8 release builds.
 #
 # Notes from release audit:
-# - app/build.gradle.kts scopes R8 optimization to androidx.**, kotlin.**, and kotlinx.**,
-#   leaving com.hugoapps.labbench.** unobfuscated.
+# - app/build.gradle.kts uses full-app R8 optimization (optimization { enable = true })
+#   rather than AGP 9.5.1 partial shrinking (packageScope), which triggered an R8Partial
+#   repackaging IllegalAccessError in kotlin.collections.CollectionsKt__*.
 # - Manifest components (LabBenchApplication, MainActivity, TimerAlarmReceiver,
 #   TimerRescheduleReceiver) are automatically kept by AAPT2 generated rules.
 # - LabBenchDatabase (SQLiteOpenHelper) is instantiated directly without reflection,
 #   and org.json is part of the Android framework.
 #
-# Defensive keep rules for enums persisted by .name (SQLite / SharedPreferences)
-# or saved via Compose rememberSaveable (Bundle Serializable), in case R8 packageScope
-# is ever expanded to full-app optimization:
+# Keep rules for enums persisted by .name (SQLite / SharedPreferences)
+# or saved via Compose rememberSaveable (Bundle Serializable):
 -keepclassmembers enum com.hugoapps.labbench.ui.LabTab {
     public static **[] values();
     public static ** valueOf(java.lang.String);
